@@ -1,0 +1,9 @@
+[package]
+name = "advent_of_code_2026"
+version = "0.1.0"
+edition = "2024"
+authors = ["William John Holden <wjholden@users.noreply.github.com>"]
+
+[dependencies]
+crossterm = "0.29.0"
+ratatui = "0.30.2"
