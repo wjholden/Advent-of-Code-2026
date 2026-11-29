@@ -1,6 +1,8 @@
-pub trait Solver {
+use std::fmt::Display;
+
+pub trait Solver<P1: Display = usize, P2: Display = usize> {
     fn new(input: &str) -> Self;
-    fn solve(&self) -> (String, String);
+    fn solve(&self) -> (P1, P2);
 }
 
 pub mod day01;

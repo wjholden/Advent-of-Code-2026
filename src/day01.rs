@@ -2,7 +2,7 @@ use crate::Solver;
 
 pub struct Puzzle {}
 
-impl Solver for Puzzle {
+impl Solver<String, String> for Puzzle {
     fn new(_input: &str) -> Self {
         Self {}
     }

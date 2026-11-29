@@ -1,5 +1,5 @@
 use advent_of_code_2026::Solver;
-use crossterm::event::{self, Event, KeyCode};
+use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use ratatui::{
     DefaultTerminal, Frame,
     buffer::Buffer,
@@ -16,24 +16,28 @@ use std::{
 };
 
 macro_rules! parallel_solve {
-    ( $tx:expr, $module:ident, $day:expr, $input:expr ) => {{
+    ( $tx:expr, $days:expr, $module:ident, $day:expr, $input:expr ) => {{
         let tx = $tx.clone();
         std::thread::spawn(move || {
-            let start = Instant::now();
+            let parse_start = Instant::now();
             let solver = advent_of_code_2026::$module::Puzzle::new($input);
+            let parse_time = Some(parse_start.elapsed());
+            let solve_start = Instant::now();
             let (part1, part2) = solver.solve();
-            let time = Some(start.elapsed());
+            let solve_time = Some(solve_start.elapsed());
 
             let _ = tx.send((
                 $day - 1,
                 GridElement {
-                    part1,
-                    part2,
-                    time,
+                    part1: part1.to_string(),
+                    part2: part2.to_string(),
+                    parse_time,
+                    solve_time,
                     day: $day,
                 },
             )); // intentionally suppress result
         });
+        $days += 1;
     }};
 }
 
@@ -50,11 +54,14 @@ fn main() -> io::Result<()> {
         ..GridElement::default()
     });
 
-    parallel_solve!(tx, day01, 1, "");
-    parallel_solve!(tx, day02, 2, "this might take a while");
+    let mut days = 0;
+    parallel_solve!(tx, days, day01, 1, "");
+    parallel_solve!(tx, days, day02, 2, "this might take a while");
+
+    drop(tx);
 
     let mut app = App { elements, rx };
-    ratatui::run(|terminal| app.run(terminal))
+    ratatui::run(|terminal| app.run(terminal, days))
 }
 
 pub struct App {
@@ -66,7 +73,8 @@ pub struct App {
 struct GridElement {
     part1: String,
     part2: String,
-    time: Option<Duration>,
+    parse_time: Option<Duration>,
+    solve_time: Option<Duration>,
     day: usize,
 }
 
@@ -74,8 +82,11 @@ impl Display for GridElement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "Part 1: {}", self.part1)?;
         writeln!(f, "Part 2: {}", self.part2)?;
-        if let Some(t) = self.time {
-            write!(f, "Time: {t:.2?}")?;
+        if let Some(parse_time) = self.parse_time {
+            writeln!(f, "Parse: {parse_time:.2?}")?;
+        }
+        if let Some(solve_time) = self.solve_time {
+            writeln!(f, "Solve: {solve_time:.2?}")?;
         }
         Ok(())
     }
@@ -94,16 +105,20 @@ impl Widget for &GridElement {
 }
 
 impl App {
-    pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
+    pub fn run(&mut self, terminal: &mut DefaultTerminal, days: usize) -> io::Result<()> {
+        let mut days = days;
         loop {
             while let Ok((index, grid_element)) = self.rx.try_recv() {
                 self.elements[index] = grid_element;
+                days -= 1;
             }
 
             terminal.draw(|frame| self.draw(frame))?;
 
-            if event::poll(std::time::Duration::from_millis(1000 / 20))? {
-                if let Event::Key(key) = event::read()? {
+            if days == 0 || event::poll(std::time::Duration::from_millis(50))? {
+                if let Event::Key(key) = event::read()?
+                    && key.kind == KeyEventKind::Press
+                {
                     let is_ctrl_c = key.code == KeyCode::Char('c')
                         && key
                             .modifiers
@@ -131,7 +146,7 @@ impl Widget for &App {
         let inner = block.inner(area);
 
         let col_constraints = (0..COLS).map(|_| Constraint::Ratio(1, COLS as u32));
-        let row_constraints = (0..ROWS).map(|_| Constraint::Ratio(1, ROWS as u32));
+        let row_constraints = (0..ROWS).map(|_| Constraint::Min(8));
         let horizontal = Layout::horizontal(col_constraints).spacing(0);
         let vertical = Layout::vertical(row_constraints).spacing(0);
 

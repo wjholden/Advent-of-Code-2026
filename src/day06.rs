@@ -7,7 +7,7 @@ impl Solver for Puzzle {
         todo!()
     }
 
-    fn solve(&self) -> (String, String) {
+    fn solve(&self) -> (usize, usize) {
         todo!()
     }
 }

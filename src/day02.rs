@@ -6,12 +6,13 @@ pub struct Puzzle {}
 
 impl Solver for Puzzle {
     fn new(_input: &str) -> Self {
-        thread::sleep(Duration::from_secs(3));
+        thread::sleep(Duration::from_secs(1));
         Self {}
     }
 
-    fn solve(&self) -> (String, String) {
-        (1.to_string(), 2.to_string())
+    fn solve(&self) -> (usize, usize) {
+        thread::sleep(Duration::from_secs(2));
+        (1, 2)
     }
 }
 
