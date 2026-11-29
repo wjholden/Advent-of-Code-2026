@@ -8,44 +8,58 @@ use ratatui::{
     text::Line,
     widgets::{Block, Padding, Paragraph, Widget},
 };
-use std::{fmt::Display, io, time::Duration, time::Instant};
+use std::{
+    fmt::Display,
+    io,
+    sync::mpsc::Receiver,
+    time::{Duration, Instant},
+};
 
-// Good luck. https://doc.rust-lang.org/book/ch20-05-macros.html
-macro_rules! solve {
-    ( $module:ident, $day:expr, $input:expr ) => {{
-        let start = Instant::now();
-        let solver = advent_of_code_2026::$module::Puzzle::new($input);
-        let (part1, part2) = solver.solve();
-        let time = Some(start.elapsed());
-        GridElement {
-            part1,
-            part2,
-            time,
-            day: $day,
-        }
+macro_rules! parallel_solve {
+    ( $tx:expr, $module:ident, $day:expr, $input:expr ) => {{
+        let tx = $tx.clone();
+        std::thread::spawn(move || {
+            let start = Instant::now();
+            let solver = advent_of_code_2026::$module::Puzzle::new($input);
+            let (part1, part2) = solver.solve();
+            let time = Some(start.elapsed());
+
+            let _ = tx.send((
+                $day - 1,
+                GridElement {
+                    part1,
+                    part2,
+                    time,
+                    day: $day,
+                },
+            )); // intentionally suppress result
+        });
     }};
 }
 
-const ROWS: usize = 4;
-const COLS: usize = 3;
+const ROWS: usize = 3;
+const COLS: usize = 4;
 
 // This is mostly modeled after https://ratatui.rs/tutorials/counter-app/basic-app/
 // and https://ratatui.rs/recipes/layout/grid/.
 fn main() -> io::Result<()> {
-    let elements = std::array::from_fn(|i| match i {
-        d @ 0 => solve!(day01, d + 1, ""),
-        _ => GridElement {
-            day: i + 1,
-            ..GridElement::default()
-        },
+    let (tx, rx) = std::sync::mpsc::channel::<(usize, GridElement)>();
+
+    let elements = std::array::from_fn(|i| GridElement {
+        day: i + 1,
+        ..GridElement::default()
     });
 
-    let mut app = App { elements };
+    parallel_solve!(tx, day01, 1, "");
+    parallel_solve!(tx, day02, 2, "this might take a while");
+
+    let mut app = App { elements, rx };
     ratatui::run(|terminal| app.run(terminal))
 }
 
 pub struct App {
     elements: [GridElement; ROWS * COLS],
+    rx: Receiver<(usize, GridElement)>,
 }
 
 #[derive(Default)]
@@ -82,14 +96,21 @@ impl Widget for &GridElement {
 impl App {
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
         loop {
+            while let Ok((index, grid_element)) = self.rx.try_recv() {
+                self.elements[index] = grid_element;
+            }
+
             terminal.draw(|frame| self.draw(frame))?;
-            if let Event::Key(key) = event::read()? {
-                let is_ctrl_c = key.code == KeyCode::Char('c')
-                    && key
-                        .modifiers
-                        .contains(crossterm::event::KeyModifiers::CONTROL);
-                if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc) || is_ctrl_c {
-                    break Ok(());
+
+            if event::poll(std::time::Duration::from_millis(1000 / 20))? {
+                if let Event::Key(key) = event::read()? {
+                    let is_ctrl_c = key.code == KeyCode::Char('c')
+                        && key
+                            .modifiers
+                            .contains(crossterm::event::KeyModifiers::CONTROL);
+                    if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc) || is_ctrl_c {
+                        break Ok(());
+                    }
                 }
             }
         }

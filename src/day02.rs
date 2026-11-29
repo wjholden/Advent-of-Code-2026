@@ -1,14 +1,17 @@
+use std::{thread, time::Duration};
+
 use crate::Solver;
 
 pub struct Puzzle {}
 
 impl Solver for Puzzle {
     fn new(_input: &str) -> Self {
-        todo!()
+        thread::sleep(Duration::from_secs(3));
+        Self {}
     }
 
     fn solve(&self) -> (String, String) {
-        todo!()
+        (1.to_string(), 2.to_string())
     }
 }
 
