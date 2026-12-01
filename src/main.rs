@@ -55,7 +55,7 @@ fn main() -> io::Result<()> {
     });
 
     let mut days = 0;
-    parallel_solve!(tx, days, day01, 1, "");
+    parallel_solve!(tx, days, day01, 1, include_str!("../puzzles/day01.txt"));
     parallel_solve!(tx, days, day02, 2, "this might take a while");
 
     drop(tx);
