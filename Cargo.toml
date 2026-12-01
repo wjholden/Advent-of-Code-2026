@@ -7,3 +7,6 @@ authors = ["William John Holden <wjholden@users.noreply.github.com>"]
 [dependencies]
 crossterm = "0.29.0"
 ratatui = "0.30.2"
+
+[lints.rust]
+unsafe_code = "forbid"

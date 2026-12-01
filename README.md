@@ -4,7 +4,7 @@ Rust again!
 
 # Daily Themes and Stars
 
-1. `  `
+1. `**` tally, refactoring
 2. `  `
 3. `  `
 4. `  `
@@ -20,3 +20,4 @@ Rust again!
 # Lessons Learned
 
 # References
+- https://asibahi.github.io/thoughts/a-gentle-introduction-to-z3/

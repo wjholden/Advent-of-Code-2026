@@ -25,7 +25,9 @@ impl Solver for Puzzle {
         }
 
         let mut counts: Vec<_> = h.into_iter().collect();
-        counts.sort_by(|&(_, v1), &(_, v2)| v1.cmp(&v2));
+        // Clippy says we can use sort_by_key here instead of an unnecessary sort_by.
+        // counts.sort_by(|&(_, v1), &(_, v2)| v1.cmp(&v2));
+        counts.sort_by_key(|&(_, v1)| v1);
         let part1 = counts.iter().rev().take(3).map(|&(k, _)| k).product();
         let part2 = counts.iter().take(3).map(|&(k, _)| k).product();
 

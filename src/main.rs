@@ -115,17 +115,16 @@ impl App {
 
             terminal.draw(|frame| self.draw(frame))?;
 
-            if days == 0 || event::poll(std::time::Duration::from_millis(50))? {
-                if let Event::Key(key) = event::read()?
-                    && key.kind == KeyEventKind::Press
-                {
-                    let is_ctrl_c = key.code == KeyCode::Char('c')
-                        && key
-                            .modifiers
-                            .contains(crossterm::event::KeyModifiers::CONTROL);
-                    if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc) || is_ctrl_c {
-                        break Ok(());
-                    }
+            if (days == 0 || event::poll(std::time::Duration::from_millis(50))?)
+                && let Event::Key(key) = event::read()?
+                && key.kind == KeyEventKind::Press
+            {
+                let is_ctrl_c = key.code == KeyCode::Char('c')
+                    && key
+                        .modifiers
+                        .contains(crossterm::event::KeyModifiers::CONTROL);
+                if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc) || is_ctrl_c {
+                    break Ok(());
                 }
             }
         }
