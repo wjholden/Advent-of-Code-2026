@@ -2,39 +2,6 @@
 
 Rust again!
 
-```
-                                                  Advent of Code 2026
-┌Day 01──────────────────────┐┌Day 02──────────────────────┐┌Day 03──────────────────────┐┌Day 04──────────────────────┐
-│                            ││                            ││                            ││                            │
-│ Part 1: 609261609          ││ Part 1: 3315               ││ Part 1:                    ││ Part 1:                    │
-│ Part 2: 136550880          ││ Part 2: 5407               ││ Part 2:                    ││ Part 2:                    │
-│ Parse: 33.90µs             ││ Parse: 3.00µs              ││                            ││                            │
-│ Solve: 63.20µs             ││ Solve: 90.20µs             ││                            ││                            │
-│                            ││                            ││                            ││                            │
-│                            ││                            ││                            ││                            │
-└────────────────────────────┘└────────────────────────────┘└────────────────────────────┘└────────────────────────────┘
-┌Day 05──────────────────────┐┌Day 06──────────────────────┐┌Day 07──────────────────────┐┌Day 08──────────────────────┐
-│                            ││                            ││                            ││                            │
-│ Part 1:                    ││ Part 1:                    ││ Part 1:                    ││ Part 1:                    │
-│ Part 2:                    ││ Part 2:                    ││ Part 2:                    ││ Part 2:                    │
-│                            ││                            ││                            ││                            │
-│                            ││                            ││                            ││                            │
-│                            ││                            ││                            ││                            │
-│                            ││                            ││                            ││                            │
-│                            ││                            ││                            ││                            │
-└────────────────────────────┘└────────────────────────────┘└────────────────────────────┘└────────────────────────────┘
-┌Day 09──────────────────────┐┌Day 10──────────────────────┐┌Day 11──────────────────────┐┌Day 12──────────────────────┐
-│                            ││                            ││                            ││                            │
-│ Part 1:                    ││ Part 1:                    ││ Part 1:                    ││ Part 1:                    │
-│ Part 2:                    ││ Part 2:                    ││ Part 2:                    ││ Part 2:                    │
-│                            ││                            ││                            ││                            │
-│                            ││                            ││                            ││                            │
-│                            ││                            ││                            ││                            │
-│                            ││                            ││                            ││                            │
-└────────────────────────────┘└────────────────────────────┘└────────────────────────────┘└────────────────────────────┘
-                                    https://github.com/wjholden/Advent-of-Code-2026
-```
-
 # Daily Themes and Stars
 
 1. `**` tally, refactoring
@@ -53,6 +20,8 @@ Rust again!
 # Lessons Learned
 - `Vec::swap_remove` is a faster way to remove elements _if_ your application does not need to preserve element order.
 - `rustfmt` on save is useful.
+- `Vec::from_fn` stabilized just in time for this event.
+- An _associated function_ is a function on a type that does not require any specific instance of that function (no `&self` in the parameter list), comparable to a static method in Java.
 
 # References
 - https://asibahi.github.io/thoughts/a-gentle-introduction-to-z3/
