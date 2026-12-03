@@ -6,7 +6,7 @@ Rust again!
 
 1. `**` tally, refactoring
 2. `**` arrays, cycles, modulo operations
-3. `  `
+3. `**` grids, geometry, rotations
 4. `  `
 5. `  `
 6. `  `
@@ -22,6 +22,6 @@ Rust again!
 - `rustfmt` on save is useful.
 - `Vec::from_fn` stabilized just in time for this event.
 - An _associated function_ is a function on a type that does not require any specific instance of that function (no `&self` in the parameter list), comparable to a static method in Java.
-
+- Beware indented multi-line string literals - those spaces are part of the string!
 # References
 - https://asibahi.github.io/thoughts/a-gentle-introduction-to-z3/
