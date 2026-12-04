@@ -4,53 +4,37 @@ struct Barcode(String);
 
 impl Barcode {
     fn optimize(&self) -> usize {
-        let mut candidate = String::new();
-        self.search(&mut candidate);
-        println!("Optimal instructions for {}: {candidate}", self.0);
-        candidate.len()
+        for i in 1.. {
+            if self.deal(i) {
+                return i;
+            }
+        }
+        // In the worst case, i will be equal to the length of the input string.
+        unreachable!()
     }
 
-    fn search(&self, candidate: &mut String) -> bool {
-        let mut candidates = Vec::new();
-        if candidate.len() > self.0.len() {
-            return false;
-        }
-        for c in "roygbv".chars() {
-            // Try pushing a symbol to the string.
-            candidate.push(c);
-            // Does it match? If yes, we found a solution.
-            if self.try_match(&candidate) {
-                candidates.push(candidate.clone());
-                candidate.pop();
-                continue;
-            }
-            // Otherwise, recurse to a longer string.
-            // Did the longer string match? If yes, then that was a solution.
-            let mut longer = candidate.clone();
-            if self.search(&mut longer) {
-                candidates.push(longer);
-            }
-            // Otherwise, we went down a dead end and need to unwind.
-            candidate.pop();
-        }
-        if candidates.is_empty() {
-            return false;
-        } else {
-            for c in candidates {
-                if c.len() < candidate.len() {
-                    *candidate = c.clone();
-                }
-            }
-            true
-        }
-    }
-
-    fn try_match(&self, candidate: &str) -> bool {
-        for (x, y) in self.0.chars().zip(candidate.chars().cycle()) {
-            if !(x == y || x == '?') {
-                return false;
+    // See https://www.reddit.com/r/adventofcode/comments/1yclrdx/reading_2026_day_4_part_2_in_despair_until/
+    // Think of this like we're dealing cards in a cycle of fixed length.
+    // Initially, we don't know what anything is, so the vector is all Nones.
+    // We draw a card. If it's a '?', go ahead and record that for later.
+    // If it wasn't a '?', record that value in the vector. Continue dealing.
+    // After that first round of fixed length completes, we're going to start
+    // comparing the cards we deal to those we've already dealt. If we dealt
+    // a '?', overwrite that with a letter if we see one. If we dealt a letter,
+    // then we have to match that exactly. If we didn't run into any contradiction
+    // by the time we deal all the cards then our generated vector is the shortest
+    // possible solution. Note that the solution might contain '?' still, but it
+    // cannot contain None.
+    fn deal(&self, length: usize) -> bool {
+        let mut v = Vec::from_fn(length, |_| None);
+        for (i, c) in self.0.char_indices() {
+            match v[i % length] {
+                None | Some('?') => v[i % length] = Some(c),
+                Some(x) if x != c && c != '?' => return false,
+                Some(_) => (),
             }
         }
+        assert!(!v.contains(&None));
         true
     }
 }
@@ -71,7 +55,14 @@ impl Solver for Puzzle {
     }
 
     fn solve(&self) -> (usize, usize) {
-        (self.barcodes.iter().map(Barcode::optimize).sum(), 0)
+        let long_code = Barcode(self.barcodes.iter().fold(String::new(), |mut acc, b| {
+            acc.push_str(&b.0);
+            acc
+        }));
+        (
+            self.barcodes.iter().map(Barcode::optimize).sum(),
+            long_code.optimize(),
+        )
     }
 }
 
@@ -86,8 +77,15 @@ o??v???y
 ??b?????
 ???";
 
+    const LONG: &str = "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r";
+
     #[test]
     fn test1() {
         assert_eq!(Puzzle::new(SAMPLE).solve().0, 3 + 2 + 5 + 4 + 1 + 1);
+    }
+
+    #[test]
+    fn test2() {
+        assert_eq!(Barcode(LONG.to_owned()).optimize(), 16);
     }
 }

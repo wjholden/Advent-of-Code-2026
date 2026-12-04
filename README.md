@@ -7,7 +7,7 @@ Rust again!
 1. `**` tally, refactoring
 2. `**` arrays, cycles, modulo operations
 3. `**` grids, geometry, rotations
-4. `  `
+4. `**` like dealing cards
 5. `  `
 6. `  `
 7. `  `
