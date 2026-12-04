@@ -4,13 +4,17 @@ struct Barcode(String);
 
 impl Barcode {
     fn optimize(&self) -> usize {
-        for i in 1.. {
-            if self.deal(i) {
+        let n = self.0.len();
+        // Small optimization here: you can save some heap allocations by reusing
+        // this buffer for the candidate solutions. It's not really that amazing.
+        let mut buf = vec![None; n];
+        for i in 1..n {
+            if self.deal(i, &mut buf[..i]) {
                 return i;
             }
         }
         // In the worst case, i will be equal to the length of the input string.
-        unreachable!()
+        return n;
     }
 
     // See https://www.reddit.com/r/adventofcode/comments/1yclrdx/reading_2026_day_4_part_2_in_despair_until/
@@ -25,13 +29,15 @@ impl Barcode {
     // by the time we deal all the cards then our generated vector is the shortest
     // possible solution. Note that the solution might contain '?' still, but it
     // cannot contain None.
-    fn deal(&self, length: usize) -> bool {
-        let mut v = Vec::from_fn(length, |_| None);
+    fn deal(&self, length: usize, v: &mut [Option<char>]) -> bool {
+        v.fill(None);
         for (i, c) in self.0.char_indices() {
-            match v[i % length] {
-                None | Some('?') => v[i % length] = Some(c),
-                Some(x) if x != c && c != '?' => return false,
-                Some(_) => (),
+            let j = i % length;
+            match (v[j], c) {
+                (None | Some('?'), _) => v[j] = Some(c),
+                (Some(_), '?') => (),
+                (Some(x), y) if x == y => (),
+                (Some(_), _) => return false,
             }
         }
         assert!(!v.contains(&None));
@@ -60,6 +66,7 @@ impl Solver for Puzzle {
             acc
         }));
         (
+            // par_iter from Rayon actually makes this slower, not faster.
             self.barcodes.iter().map(Barcode::optimize).sum(),
             long_code.optimize(),
         )
@@ -67,25 +74,26 @@ impl Solver for Puzzle {
 }
 
 #[cfg(test)]
-mod puzzle_name {
+mod perilous_pier {
     use super::*;
 
-    const SAMPLE: &str = "rgbrgbrgbr
-?rv
-o??v???y
-??bg?v??
-??b?????
-???";
+    const SAMPLE: &str = include_str!("../examples/day04-1.txt");
 
-    const LONG: &str = "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r";
+    const LONG: &str = include_str!("../examples/day04-2.txt");
 
     #[test]
-    fn test1() {
+    fn part1() {
         assert_eq!(Puzzle::new(SAMPLE).solve().0, 3 + 2 + 5 + 4 + 1 + 1);
     }
 
     #[test]
-    fn test2() {
-        assert_eq!(Barcode(LONG.to_owned()).optimize(), 16);
+    fn part2() {
+        assert_eq!(Puzzle::new(LONG).solve().1, 16);
+    }
+
+    #[test]
+    fn extra() {
+        // https://www.reddit.com/r/adventofcode/comments/1yctj2l/comment/19tmhvowdtwci/
+        assert_eq!(Barcode("r?b".to_owned()).optimize(), 3);
     }
 }

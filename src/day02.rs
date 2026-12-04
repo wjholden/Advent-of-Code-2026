@@ -64,7 +64,7 @@ impl Puzzle {
 }
 
 #[cfg(test)]
-mod puzzle_name {
+mod fulminating_farmland {
     use super::*;
 
     #[test]

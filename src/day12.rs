@@ -12,12 +12,12 @@ impl Solver<usize, String> for Puzzle {
     }
 }
 
-#[cfg(test)]
-mod puzzle_name {
-    // use super::*;
+// #[cfg(test)]
+// mod puzzle_name {
+//     // use super::*;
 
-    #[test]
-    fn test1() {
-        // todo!()
-    }
-}
+//     #[test]
+//     fn test1() {
+//         // todo!()
+//     }
+// }

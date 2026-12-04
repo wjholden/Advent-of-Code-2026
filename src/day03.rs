@@ -47,11 +47,11 @@ impl Solver for Puzzle {
 }
 
 #[cfg(test)]
-mod puzzle_name {
+mod foggy_forest {
     use super::*;
 
     #[test]
-    fn test1() {
+    fn part1() {
         for (input, output) in [
             (
                 "#...#
@@ -96,7 +96,7 @@ mod puzzle_name {
     }
 
     #[test]
-    fn test2() {
+    fn part2() {
         for (input, output) in [
             (
                 "#...#
