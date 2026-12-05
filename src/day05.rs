@@ -36,8 +36,18 @@ impl Microwave {
                 }
             }
             Button::Oct => {
-                let oct = format!("{:o}", self.0);
-                oct.parse().unwrap()
+                // The below is only marginally faster than formatting the
+                // number as a string ("{:o}") and then parsing it back as
+                // a numeric type.
+                let mut dec = self.0;
+                let mut oct = 0;
+                let mut place = 1;
+                while dec > 0 {
+                    oct += place * (dec % 8);
+                    place *= 10;
+                    dec /= 8;
+                }
+                oct
             }
             Button::Bksp => self.0 / 10,
         };
@@ -69,7 +79,6 @@ impl Solver for Puzzle {
             };
             buttons.push(button);
         }
-        println!("{buttons:?}");
         Self { buttons }
     }
 
