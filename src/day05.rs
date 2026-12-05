@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 use crate::Solver;
 
@@ -39,15 +39,19 @@ impl Microwave {
                 // The below is only marginally faster than formatting the
                 // number as a string ("{:o}") and then parsing it back as
                 // a numeric type.
-                let mut dec = self.0;
-                let mut oct = 0;
-                let mut place = 1;
-                while dec > 0 {
-                    oct += place * (dec % 8);
-                    place *= 10;
-                    dec /= 8;
+                if cfg!(feature = "day5-string-oct") {
+                    format!("{:o}", self.0).parse().unwrap()
+                } else {
+                    let mut dec = self.0;
+                    let mut oct = 0;
+                    let mut place = 1;
+                    while dec > 0 {
+                        oct += place * (dec % 8);
+                        place *= 10;
+                        dec /= 8;
+                    }
+                    oct
                 }
-                oct
             }
             Button::Bksp => self.0 / 10,
         };
@@ -83,18 +87,16 @@ impl Solver for Puzzle {
     }
 
     fn solve(&self) -> (usize, usize) {
-        let mut obtainable_numbers = HashSet::new();
-        self.part1(&mut obtainable_numbers, 0, 0, Some(3));
-        let part1 = obtainable_numbers.iter().sum();
-        obtainable_numbers.clear();
-        self.part1(&mut obtainable_numbers, 0, 0, None);
-        let part2 = obtainable_numbers.iter().sum();
-        (part1, part2)
+        if cfg!(feature = "day5-dfs") {
+            self.solve_dfs()
+        } else {
+            self.solve_bfs()
+        }
     }
 }
 
 impl Puzzle {
-    fn part1(
+    fn dfs(
         &self,
         obtainable_numbers: &mut HashSet<usize>,
         depth: usize,
@@ -108,8 +110,55 @@ impl Puzzle {
         for button in self.buttons.iter() {
             let mut microwave = Microwave(value);
             microwave.press(button);
-            self.part1(obtainable_numbers, depth + 1, microwave.0, limit);
+            self.dfs(obtainable_numbers, depth + 1, microwave.0, limit);
         }
+    }
+
+    fn solve_dfs(&self) -> (usize, usize) {
+        let mut obtainable_numbers = HashSet::new();
+        self.dfs(&mut obtainable_numbers, 0, 0, Some(3));
+        let part1 = obtainable_numbers.iter().sum();
+        obtainable_numbers.clear();
+        self.dfs(&mut obtainable_numbers, 0, 0, None);
+        let part2 = obtainable_numbers.iter().sum();
+        (part1, part2)
+    }
+
+    fn solve_bfs(&self) -> (usize, usize) {
+        let mut obtainable_numbers = [None; 10000];
+
+        let mut frontier = VecDeque::new();
+        frontier.push_back((0, 0));
+
+        while let Some((value, depth)) = frontier.pop_front() {
+            for button in self.buttons.iter() {
+                let mut microwave = Microwave(value);
+                microwave.press(button);
+                let result = microwave.0;
+                if obtainable_numbers[result].is_none() {
+                    obtainable_numbers[result] = Some(depth + 1);
+                    frontier.push_back((result, depth + 1));
+                }
+            }
+        }
+
+        let part1 = obtainable_numbers
+            .iter()
+            .enumerate()
+            .fold(0, |acc, (i, &d)| {
+                if let Some(depth) = d
+                    && depth <= 3
+                {
+                    acc + i
+                } else {
+                    acc
+                }
+            });
+        let part2 = obtainable_numbers
+            .iter()
+            .enumerate()
+            .fold(0, |acc, (i, &d)| if d.is_some() { acc + i } else { acc });
+        (part1, part2)
     }
 }
 

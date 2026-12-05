@@ -23,5 +23,7 @@ Rust again!
 - `Vec::from_fn` stabilized just in time for this event.
 - An _associated function_ is a function on a type that does not require any specific instance of that function (no `&self` in the parameter list), comparable to a static method in Java.
 - Beware indented multi-line string literals - those spaces are part of the string!
+- Switching from a recursive DFS with `HashSet` to an iterative BFS with a fixed-size array resulted in a 5x speedup. Use feature flag `-F day5-dfs` for comparison.
+
 # References
 - https://asibahi.github.io/thoughts/a-gentle-introduction-to-z3/
