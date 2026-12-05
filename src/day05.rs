@@ -84,7 +84,6 @@ impl Solver for Puzzle {
 
     fn solve(&self) -> (usize, usize) {
         let mut obtainable_numbers = HashSet::new();
-        // obtainable_numbers.insert(0);
         self.part1(&mut obtainable_numbers, 0, 0, Some(3));
         let part1 = obtainable_numbers.iter().sum();
         obtainable_numbers.clear();
