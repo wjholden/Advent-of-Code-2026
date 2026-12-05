@@ -14,7 +14,7 @@ impl Barcode {
             }
         }
         // In the worst case, i will be equal to the length of the input string.
-        return n;
+        n
     }
 
     // See https://www.reddit.com/r/adventofcode/comments/1yclrdx/reading_2026_day_4_part_2_in_despair_until/
