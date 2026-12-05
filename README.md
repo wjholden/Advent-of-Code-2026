@@ -8,7 +8,7 @@ Rust again!
 2. `**` arrays, cycles, modulo operations
 3. `**` grids, geometry, rotations
 4. `**` like dealing cards!
-5. `  `
+5. `**` BFS, test cases, positional numbers
 6. `  `
 7. `  `
 8. `  `
