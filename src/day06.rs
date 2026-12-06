@@ -1,5 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use nalgebra::{DMatrix, Matrix2, matrix};
+
 use crate::Solver;
 
 pub struct Puzzle {
@@ -30,7 +32,97 @@ impl Solver<usize, String> for Puzzle {
     }
 }
 
+fn permutations() -> Vec<Matrix2<isize>> {
+    let mut v = Vec::new();
+
+    let identity = Matrix2::<isize>::identity();
+    let reflect_x = matrix![-1, 0; 0, 1];
+    let reflect_y = matrix![1, 0; 0, -1];
+    let rotate = matrix![0, -1; 1, 0];
+    // let rotate_r = matrix![0, 1; -1, 0];
+
+    for x in [identity, reflect_x] {
+        for y in [identity, reflect_y] {
+            for r in [identity, rotate, rotate.pow(2), rotate.pow(3)] {
+                let t = x * y * r;
+                // println!("{t}");
+                if !v.contains(&t) {
+                    v.push(t);
+                }
+            }
+        }
+    }
+
+    for v in v.iter() {
+        println!("{v}");
+    }
+
+    v
+}
+
 impl Puzzle {
+    fn untangle(&self) -> DMatrix<usize> {
+        let nrows = self.g.len().isqrt();
+        let ncols = nrows;
+        let mut order = DMatrix::zeros(nrows, ncols);
+
+        // We're going to start with one of these corners.
+        let corners: Vec<_> = self
+            .g
+            .iter()
+            .filter_map(|(u, edges)| if edges.len() == 2 { Some(*u) } else { None })
+            .collect();
+
+        // Take the first corner we can find. It doesn't matter which one.
+        let mut a = corners[0];
+        let mut it = self.g[&a].iter().copied();
+        let mut b = it.next().unwrap();
+        let mut c = it.next().unwrap();
+        let mut intersections = Vec::<usize>::new();
+
+        order[(0, 0)] = a;
+
+        // The idea here is that we can infer the fourth vertex d from
+        //
+        // a--b--
+        // |  |
+        // c--d--
+        // |  |
+        //
+        // We just need the intersection of b and c's adjacencies, remove a, and we get d.
+        // Update a from d, then we have the next pair of b and c from the other two vertices
+        // in d's edge set.
+        for i in 1.. {
+            intersections.clear();
+            intersections.extend(self.g[&b].intersection(&self.g[&c]));
+            assert_eq!(intersections.len(), 2);
+            let d = if intersections[0] == a {
+                intersections[1]
+            } else {
+                intersections[0]
+            };
+            order[(i, i)] = d;
+            if self.g[&d].len() == 2 {
+                // This should be the last one.
+                assert_eq!(i, self.g.len().isqrt() - 1);
+                break;
+            }
+            intersections.clear();
+            intersections.extend(self.g[&d].iter().filter(|&x| x != &b && x != &c));
+            a = d;
+            b = intersections[0];
+            c = intersections[1];
+        }
+
+        println!("{order}");
+
+        // Now that we have the diagonal, we can apply the same algorithm to fill in the rest of the matrix.
+        // Start with the upper triangle.
+        for row in 0..nrows {}
+
+        order
+    }
+
     fn part1(&self) -> usize {
         // There are four corners that have two adjacencies.
         let first_corner = self.g.iter().find(|&(_, edges)| edges.len() == 2).unwrap();
@@ -38,10 +130,13 @@ impl Puzzle {
         let mut a = *first_corner.0;
         let mut b = *it.next().unwrap();
         let mut c = *it.next().unwrap();
-        // The idea here is that we can infer the fourth vertex from
-        // a--b
+        // The idea here is that we can infer the fourth vertex d from
+        //
+        // a--b--
         // |  |
-        // c--d
+        // c--d--
+        // |  |
+        //
         // We just need the intersection of b and c's adjacencies, remove a, and we get d.
         // Update a from d, then we have the next pair of b and c from the other two vertices
         // in d's edge set.
@@ -146,5 +241,12 @@ mod obscured_airfield {
     #[test]
     fn test4() {
         assert_eq!(Puzzle::new(SAMPLE).solve().1, String::from("12,22"));
+        Puzzle::new(SAMPLE).untangle();
+        assert!(false);
+    }
+
+    #[test]
+    fn test5() {
+        Puzzle::new(SAMPLE).untangle();
     }
 }
