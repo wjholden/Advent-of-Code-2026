@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use nalgebra::{DMatrix, Matrix2, matrix};
+use nalgebra::{DMatrix, Matrix3, Point2};
 
 use crate::Solver;
 
@@ -28,43 +28,75 @@ impl Solver<usize, String> for Puzzle {
     }
 
     fn solve(&self) -> (usize, String) {
-        (self.part1(), self.part2())
+        let m = self.untangle();
+        let n = m.nrows();
+        let part1 = m[(n / 2, n / 2)];
+
+        let pos1 = m.iter().position(|&x| x == 1).unwrap();
+        let pos2 = m.iter().position(|&x| x == 2).unwrap();
+        let pos3 = m.iter().position(|&x| x == 3).unwrap();
+        let pos2026 = m
+            .iter()
+            .position(|&x| x == if cfg!(test) { 7 } else { 2026 })
+            .unwrap();
+
+        let row_and_column = |position| {
+            // Remember, the iterator visited these in column-major order.
+            let row = position % m.nrows();
+            let col = position / m.nrows();
+            Point2::new(row as f64, col as f64)
+        };
+
+        let px = [
+            row_and_column(pos1),
+            row_and_column(pos2),
+            row_and_column(pos3),
+        ];
+
+        let x = Matrix3::from_columns(&[
+            px[0].to_homogeneous(),
+            px[1].to_homogeneous(),
+            px[2].to_homogeneous(),
+        ]);
+
+        let x2026 = row_and_column(pos2026).to_homogeneous();
+
+        let py = if cfg!(test) {
+            [
+                Point2::new(11.0, 20.0),
+                Point2::new(10.0, 22.0),
+                Point2::new(12.0, 20.0),
+            ]
+        } else {
+            [
+                Point2::new(47.0, 30.0),
+                Point2::new(29.0, 59.0),
+                Point2::new(56.0, 35.0),
+            ]
+        };
+
+        let y = Matrix3::from_columns(&[
+            py[0].to_homogeneous(),
+            py[1].to_homogeneous(),
+            py[2].to_homogeneous(),
+        ]);
+
+        // I have y and x. I need some M such that y = M * x,
+        // so M = y * x^-1.
+        let x_inverse = x.try_inverse().expect("inverse of x");
+
+        // println!("{m}{x}{y}{x_inverse}");
+        let part2 = y * x_inverse * x2026;
+
+        (part1, format!("{},{}", part2[0].round(), part2[1].round()))
     }
-}
-
-fn permutations() -> Vec<Matrix2<isize>> {
-    let mut v = Vec::new();
-
-    let identity = Matrix2::<isize>::identity();
-    let reflect_x = matrix![-1, 0; 0, 1];
-    let reflect_y = matrix![1, 0; 0, -1];
-    let rotate = matrix![0, -1; 1, 0];
-    // let rotate_r = matrix![0, 1; -1, 0];
-
-    for x in [identity, reflect_x] {
-        for y in [identity, reflect_y] {
-            for r in [identity, rotate, rotate.pow(2), rotate.pow(3)] {
-                let t = x * y * r;
-                // println!("{t}");
-                if !v.contains(&t) {
-                    v.push(t);
-                }
-            }
-        }
-    }
-
-    for v in v.iter() {
-        println!("{v}");
-    }
-
-    v
 }
 
 impl Puzzle {
+    // https://www.reddit.com/r/adventofcode/comments/1ye7rmb/2026_day_6_untangling_visualization/
     fn untangle(&self) -> DMatrix<usize> {
         let nrows = self.g.len().isqrt();
         let ncols = nrows;
-        let mut order = DMatrix::zeros(nrows, ncols);
 
         // We're going to start with one of these corners.
         let corners: Vec<_> = self
@@ -74,137 +106,84 @@ impl Puzzle {
             .collect();
 
         // Take the first corner we can find. It doesn't matter which one.
-        let mut a = corners[0];
-        let mut it = self.g[&a].iter().copied();
-        let mut b = it.next().unwrap();
-        let mut c = it.next().unwrap();
-        let mut intersections = Vec::<usize>::new();
+        let a = corners[0];
 
-        order[(0, 0)] = a;
+        // Perform a BFS from that corner.
+        let dist_a = self.bfs(a);
 
-        // The idea here is that we can infer the fourth vertex d from
-        //
-        // a--b--
-        // |  |
-        // c--d--
-        // |  |
-        //
-        // We just need the intersection of b and c's adjacencies, remove a, and we get d.
-        // Update a from d, then we have the next pair of b and c from the other two vertices
-        // in d's edge set.
-        for i in 1.. {
-            intersections.clear();
-            intersections.extend(self.g[&b].intersection(&self.g[&c]));
-            assert_eq!(intersections.len(), 2);
-            let d = if intersections[0] == a {
-                intersections[1]
-            } else {
-                intersections[0]
-            };
-            order[(i, i)] = d;
-            if self.g[&d].len() == 2 {
-                // This should be the last one.
-                assert_eq!(i, self.g.len().isqrt() - 1);
-                break;
+        // Now perform a second BFS from an adjacent corner.
+        let b = if dist_a[corners[1]] < dist_a[corners[2]] {
+            corners[1]
+        } else {
+            corners[2]
+        };
+        // The distance from b to vertex v is in the vth entry.
+        let dist_b = self.bfs(b);
+
+        // Boojum's algorithm has some tricky column/row arithmetic
+        // to get the final order. We can be lazier than that by sorting.
+        let mut ordered_tuples = Vec::new();
+
+        for (vertex, (r, c)) in dist_a.into_iter().zip(dist_b).enumerate() {
+            if self.g.contains_key(&vertex) {
+                ordered_tuples.push((r + c, r, vertex))
             }
-            intersections.clear();
-            intersections.extend(self.g[&d].iter().filter(|&x| x != &b && x != &c));
-            a = d;
-            b = intersections[0];
-            c = intersections[1];
         }
-
-        println!("{order}");
-
-        // Now that we have the diagonal, we can apply the same algorithm to fill in the rest of the matrix.
-        // Start with the upper triangle.
-        for row in 0..nrows {}
-
-        order
+        ordered_tuples.sort();
+        DMatrix::from_row_iterator(nrows, ncols, ordered_tuples.into_iter().map(|(_, _, v)| v))
     }
 
-    fn part1(&self) -> usize {
-        // There are four corners that have two adjacencies.
-        let first_corner = self.g.iter().find(|&(_, edges)| edges.len() == 2).unwrap();
-        let mut it = first_corner.1.iter();
-        let mut a = *first_corner.0;
-        let mut b = *it.next().unwrap();
-        let mut c = *it.next().unwrap();
-        // The idea here is that we can infer the fourth vertex d from
-        //
-        // a--b--
-        // |  |
-        // c--d--
-        // |  |
-        //
-        // We just need the intersection of b and c's adjacencies, remove a, and we get d.
-        // Update a from d, then we have the next pair of b and c from the other two vertices
-        // in d's edge set.
-        let mut diagonal = vec![a];
-        loop {
-            let mut d: HashSet<_> = self.g[&b].intersection(&self.g[&c]).copied().collect();
-            assert_eq!(d.len(), 2);
-            d.remove(&a);
-            a = *d.iter().next().unwrap();
-            diagonal.push(a);
-
-            if self.g[&a].len() == 2 {
-                break;
-            }
-            let (b2, c2) = (b, c);
-            let mut bc = self.g[&a].iter().filter(|&&u| u != b2 && u != c2);
-            b = *bc.next().unwrap();
-            c = *bc.next().unwrap();
-        }
-        diagonal[diagonal.len() / 2]
-    }
-
-    fn part2(&self) -> String {
-        // I'm too sleepy to go all algorithmic right now. This problem isn't very big.
-        let manhattan =
-            |(r1, c1): (usize, usize), (r2, c2): (usize, usize)| r1.abs_diff(r2) + c1.abs_diff(c2);
-        let start = if cfg!(test) { 7 } else { 2026 };
-        let distances = self.bfs(start);
-        let d1 = distances[&1];
-        let d2 = distances[&2];
-        let d3 = distances[&3];
-
-        let pos1 = if cfg!(test) { (11, 20) } else { (47, 30) };
-        let pos2 = if cfg!(test) { (10, 22) } else { (29, 59) };
-        let pos3 = if cfg!(test) { (12, 20) } else { (56, 35) };
-
-        // let n = self.g.len();
-        for row in 1..=1000 {
-            for col in 1..=1000 {
-                let p2026 = (row, col);
-                if d1 == manhattan(pos1, p2026)
-                    && d2 == manhattan(pos2, p2026)
-                    && d3 == manhattan(pos3, p2026)
-                {
-                    return format!("{row},{col}");
+    fn bfs(&self, src: usize) -> Vec<usize> {
+        let mut distance = vec![None; 2027];
+        distance[src] = Some(0);
+        let mut frontier = VecDeque::from([(src, 0)]);
+        while let Some((u, d)) = frontier.pop_front() {
+            for &v in self.g[&u].iter() {
+                if distance[v].is_none() {
+                    distance[v] = Some(d + 1);
+                    frontier.push_back((v, d + 1));
                 }
             }
         }
-        panic!("failed to find a solution")
+        distance.into_iter().map(|opt| opt.unwrap_or(0)).collect()
     }
 
-    // BFS-based exploration of the graph starting at 2026.
-    fn bfs(&self, start: usize) -> HashMap<usize, usize> {
-        let mut distances = HashMap::new();
-        let mut frontier = VecDeque::new();
-        frontier.push_back((start, 0));
-        while let Some((vertex, distance)) = frontier.pop_front() {
-            if distances.contains_key(&vertex) {
-                continue;
-            }
-            distances.insert(vertex, distance);
-            for neighbor in self.g[&vertex].iter() {
-                if !distances.contains_key(neighbor) {
-                    frontier.push_back((*neighbor, distance + 1));
-                }
-            }
+    // The idea here is that we can infer the fourth vertex d from
+    //
+    // a--b--
+    // |  |
+    // c--d--
+    // |  |
+    //
+    // We just need the intersection of b and c's adjacencies, remove a, and we get d.
+    //
+    // From there, we can get the next b' and c' vertices (if present) by removing b
+    // and c from d's edge set.
+    //
+    // Though I think this is a neat algorithm, it then fails to distinguish b from c
+    // given a and d when we need to fill in the rest of the positions. Having only
+    // the diagonal doesn't give us any information about which side of our matrix is
+    // the upper and lower triangle.
+    #[allow(unused)]
+    fn interpolate(
+        &self,
+        a: usize,
+        b: usize,
+        c: usize,
+        buf: &mut Vec<usize>,
+    ) -> (usize, Option<(usize, usize)>) {
+        buf.clear();
+        buf.extend(self.g[&b].intersection(&self.g[&c]));
+        assert_eq!(buf.len(), 2);
+        let d = if buf[0] == a { buf[1] } else { buf[0] };
+
+        if self.g[&d].len() == 2 {
+            (d, None)
+        } else {
+            buf.clear();
+            buf.extend(self.g[&d].iter().filter(|&x| x != &b && x != &c));
+            (d, Some((buf[0], buf[1])))
         }
-        distances
     }
 }
 
@@ -213,40 +192,26 @@ mod obscured_airfield {
     use super::*;
 
     const SAMPLE: &str = include_str!("../examples/day06.txt");
-    // const SAMPLE: &str = include_str!("../puzzles/day06.txt");
 
     #[test]
-    fn test1() {
+    fn part1() {
         assert_eq!(Puzzle::new(SAMPLE).solve().0, 6);
     }
 
     #[test]
-    fn test2() {
-        let p = Puzzle::new(SAMPLE);
-        let distances = p.bfs(7);
-        for (v, d) in [(1, 3), (2, 2), (3, 2)] {
-            assert_eq!(distances[&v], d);
-        }
-    }
-
-    #[test]
-    fn test3() {
-        let p = Puzzle::new(include_str!("../puzzles/day06.txt"));
-        let distances = p.bfs(2026);
-        assert!(distances.contains_key(&1));
-        assert!(distances.contains_key(&2));
-        assert!(distances.contains_key(&3));
-    }
-
-    #[test]
-    fn test4() {
+    fn part2() {
         assert_eq!(Puzzle::new(SAMPLE).solve().1, String::from("12,22"));
-        Puzzle::new(SAMPLE).untangle();
-        assert!(false);
     }
 
     #[test]
-    fn test5() {
-        Puzzle::new(SAMPLE).untangle();
+    fn real() {
+        let p = Puzzle::new(include_str!("../puzzles/day06.txt"));
+        for i in 1..p.g.len() {
+            assert!(p.g.contains_key(&i));
+        }
+        let mut k: Vec<_> = p.g.keys().collect();
+        k.sort();
+        println!("{:?}", k);
+        p.solve();
     }
 }
