@@ -7,6 +7,7 @@ edition = "2024"
 crossterm = "0.29.0"
 nalgebra = "0.35.0"
 ratatui = "0.30.2"
+z3 = "0.25.0"
 
 [lints.rust]
 unsafe_code = "forbid"

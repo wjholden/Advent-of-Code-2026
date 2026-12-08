@@ -1,7 +1,4 @@
-use std::{
-    collections::{HashMap, HashSet, VecDeque},
-    fmt::Display,
-};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use nalgebra::{Point2, Translation2};
 
@@ -20,16 +17,6 @@ enum Instruction {
         end1: String,
         end2: String,
     },
-}
-
-impl<'a> Instruction {
-    fn neighbors(&'a self) -> (Option<&'a str>, Option<&'a str>) {
-        match self {
-            Instruction::At { .. } => (None, None),
-            Instruction::From { other, .. } => (Some(other), None),
-            Instruction::Between { end1, end2 } => (Some(end1), Some(end2)),
-        }
-    }
 }
 
 impl From<&str> for Instruction {
@@ -68,99 +55,25 @@ impl Solver<String, String> for Puzzle {
         for line in input.trim().lines() {
             let (location, rest) = line.split_once(' ').unwrap();
             let instruction = Instruction::from(rest);
-            // vertices.insert(location.to_owned());
-            // match instruction {
-            //     Instruction::At { .. } => (),
-            //     Instruction::From { ref other, .. } => {
-            //         vertices.insert(other.clone());
-            //     }
-            //     Instruction::Between { ref end1, ref end2 } => {
-            //         vertices.insert(end1.clone());
-            //         vertices.insert(end2.clone());
-            //     }
-            // }
             instructions
                 .entry(location.to_owned())
                 .or_insert(Vec::new())
                 .push(instruction);
-            // instructions.insert(location.to_owned(), instruction);
         }
         Self(instructions)
     }
 
     fn solve(&self) -> (String, String) {
         let mut knowledge = HashMap::new();
-        self.imply(&mut knowledge);
         self.infer("SHOVEL", &mut knowledge);
         let shovel = knowledge.get("SHOVEL").expect("location of the shovel");
         let part1 = format!("{},{}", shovel[0], shovel[1]);
 
-        // self.infer("X", &mut knowledge);
-        // let x = knowledge.get("X").expect("location of the x");
-        // let part2 = format!("{},{}", x[0], x[1]);
         (part1, String::default())
     }
 }
 
 impl<'a> Puzzle {
-    fn imply(&self, knowledge: &mut KnowledgeBase) {
-        for (location, instructions) in self.0.iter() {
-            for instruction in instructions {
-                match instruction {
-                    Instruction::At { point } => {
-                        knowledge.insert(location.clone(), *point);
-                    }
-                    Instruction::From { .. } | Instruction::Between { .. } => continue,
-                }
-            }
-        }
-
-        let mut changes = true;
-        while changes {
-            println!("changes!");
-            changes = false;
-            for (location, instructions) in self.0.iter() {
-                for instruction in instructions {
-                    match instruction {
-                        Instruction::At { .. } => continue,
-                        Instruction::From { distance, other } => {
-                            match (
-                                knowledge.contains_key(location),
-                                knowledge.contains_key(other),
-                            ) {
-                                (true, true) | (false, false) => continue,
-                                (true, false) => {
-                                    let neg_distance = Translation2::new(-distance.x, -distance.y);
-                                    let point = neg_distance.transform_point(&knowledge[location]);
-                                    knowledge.insert(other.clone(), point);
-                                    changes = true;
-                                }
-                                (false, true) => {
-                                    // We would have gotten this from ordinary inference.
-                                    let point = distance.transform_point(&knowledge[other]);
-                                    knowledge.insert(location.clone(), point);
-                                    changes = true;
-                                }
-                            }
-                        }
-                        Instruction::Between { end1, end2 } => {
-                            if !knowledge.contains_key(location)
-                                && let Some(p1) = knowledge.get(end1)
-                                && let Some(p2) = knowledge.get(end2)
-                            {
-                                let x = (p1.x + p2.x) / 2;
-                                let y = (p1.y + p2.y) / 2;
-                                let point = Point2::new(x, y);
-                                knowledge.insert(location.clone(), point);
-                                changes = true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     fn infer(&self, need: &str, knowledge: &mut KnowledgeBase) -> bool {
         if knowledge.contains_key(need) {
             return false;
@@ -189,68 +102,6 @@ impl<'a> Puzzle {
             }
         }
         false
-    }
-
-    fn to_z3(&self) {
-        let domain = self.bfs("X");
-
-        println!("from z3 import *");
-        println!("solver = z3.Solver()");
-
-        for variable in domain.iter() {
-            println!("{variable}_x = z3.Int('{variable}_x')");
-            println!("{variable}_y = z3.Int('{variable}_y')");
-        }
-
-        for variable in domain.iter() {
-            if let Some(instructions) = self.0.get(variable) {
-                for instruction in instructions {
-                    match instruction {
-                        Instruction::At { point } => {
-                            println!("solver.add({variable}_x == {})", point.x);
-                            println!("solver.add({variable}_y == {})", point.y);
-                        }
-                        Instruction::From { distance, other } => {
-                            println!("solver.add({variable}_x == {other}_x + {})", distance.x);
-                            println!("solver.add({variable}_y == {other}_y + {})", distance.y);
-                        }
-                        Instruction::Between { end1, end2 } => {
-                            println!("solver.add({variable}_x == ({end1}_x + {end2}_x)/2)");
-                            println!("solver.add({variable}_y == ({end1}_y + {end2}_y)/2)");
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    fn to_minizinc(&self) {
-        let domain = self.bfs("X");
-        for variable in domain.iter() {
-            println!("var int: {variable}_x;");
-            println!("var int: {variable}_y;");
-        }
-        for variable in domain.iter() {
-            if let Some(instructions) = self.0.get(variable) {
-                for instruction in instructions.iter() {
-                    match instruction {
-                        Instruction::At { point } => {
-                            println!("constraint {variable}_x == {};", point.x);
-                            println!("constraint {variable}_y == {};", point.y);
-                        }
-                        Instruction::From { distance, other } => {
-                            println!("constraint {variable}_x == {other}_x + {};", distance.x);
-                            println!("constraint {variable}_y == {other}_y + {};", distance.y);
-                        }
-                        Instruction::Between { end1, end2 } => {
-                            println!("constraint {variable}_x == ({end1}_x + {end2}_x)/2;");
-                            println!("constraint {variable}_y == ({end1}_y + {end2}_x)/2;");
-                        }
-                    }
-                }
-            }
-        }
-        println!("solve satisfy;");
     }
 
     fn edges(&'a self) -> HashMap<&'a str, Vec<&'a str>> {
@@ -287,74 +138,58 @@ impl<'a> Puzzle {
         e
     }
 
-    fn bfs(&self, start: &str) -> HashSet<String> {
-        let mut component = HashSet::from([start.to_owned()]);
+    fn bfs(&'a self, start: &'a str) -> HashSet<&'a str> {
+        let mut component = HashSet::from([start]);
         let mut frontier = VecDeque::from([start]);
         let edges = self.edges();
         while let Some(u) = frontier.pop_front() {
             if let Some(adj) = edges.get(u) {
                 for &v in adj {
-                    if component.insert(v.to_owned()) {
+                    if component.insert(v) {
                         frontier.push_back(v);
                     }
                 }
             }
         }
-
-        // println!("{:?}", self.0.keys());
-
         component
     }
 
-    // fn find_x(&self, knowledge: &KnowledgeBase) {
-    //     println!("x1,y1,x2,y2,slope");
-    //     for (location, point) in knowledge.iter() {
-    //         println!("{},{}", point.x, point.y);
+    fn to_z3(&self) {
+        let domain = self.bfs("X");
 
-    //         match self.0.get(location) {
-    //             Some(Instruction::Between { end1, end2 }) => {
-    //                 let p1 = knowledge[end1];
-    //                 let p2 = knowledge[end2];
-    //                 let slope = (p2.y - p1.y) as f64 / (p2.x - p1.x) as f64;
-    //                 println!("{},{},{},{},{slope}", p1.x, p1.y, p2.x, p2.y);
-    //             }
-    //             Some(Instruction::From { other, .. }) => {
-    //                 let p1 = point;
-    //                 let p2 = knowledge[other];
-    //                 let slope = (p2.y - p1.y) as f64 / (p2.x - p1.x) as f64;
-    //                 println!("{},{},{},{},{slope}", p1.x, p1.y, p2.x, p2.y);
-    //             }
-    //             Some(Instruction::At { .. }) | None => (),
-    //         }
-    //     }
-    // }
-}
+        println!("from z3 import *");
+        println!("solver = z3.Solver()");
 
-impl Display for Puzzle {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let x_subset = self.bfs("X");
-        writeln!(f, "digraph {{")?;
-        for (location, instructions) in self.0.iter() {
-            if !x_subset.contains(location) {
-                continue;
-            }
-            for instruction in instructions {
-                match instruction {
-                    Instruction::At { point } => {
-                        writeln!(f, "\t\"{}\" -> \"({},{})\";", location, point.x, point.y)?;
-                    }
-                    Instruction::From { other, .. } => {
-                        writeln!(f, "\t\"{}\" -> \"{}\";", location, other)?;
-                    }
-                    Instruction::Between { end1, end2 } => {
-                        writeln!(f, "\t\"{}\" -> \"{}\";", location, end1)?;
-                        writeln!(f, "\t\"{}\" -> \"{}\";", location, end2)?;
+        for variable in domain.iter() {
+            // This was the biggest surprise of them all: some coordinates are not integers!
+            println!("{variable}_x = z3.Real('{variable}_x')");
+            println!("{variable}_y = z3.Real('{variable}_y')");
+        }
+
+        for &variable in domain.iter() {
+            if let Some(instructions) = self.0.get(variable) {
+                for instruction in instructions {
+                    match instruction {
+                        Instruction::At { point } => {
+                            println!("solver.add({variable}_x == {})", point.x);
+                            println!("solver.add({variable}_y == {})", point.y);
+                        }
+                        Instruction::From { distance, other } => {
+                            println!("solver.add({variable}_x == {other}_x + {})", distance.x);
+                            println!("solver.add({variable}_y == {other}_y + {})", distance.y);
+                        }
+                        Instruction::Between { end1, end2 } => {
+                            println!("solver.add({variable}_x == ({end1}_x + {end2}_x)/2)");
+                            println!("solver.add({variable}_y == ({end1}_y + {end2}_y)/2)");
+                        }
                     }
                 }
             }
         }
-        writeln!(f, "}}")?;
-        Ok(())
+    }
+
+    fn part2(&self) -> String {
+        todo!() // I want to come back and use the Z3 solver library here.
     }
 }
 
@@ -375,30 +210,8 @@ mod lava_flows {
     }
 
     #[test]
-    fn plot() {
-        let p = Puzzle::new(include_str!("../puzzles/day07.txt"));
-        println!("{p}");
-        let mut knowledge = HashMap::new();
-        p.imply(&mut knowledge);
-        p.infer("SHOVEL", &mut knowledge);
-        // p.find_x(&knowledge);
-    }
-
-    #[test]
     fn z3() {
         let p = Puzzle::new(include_str!("../puzzles/day07.txt"));
         p.to_z3();
-    }
-
-    #[test]
-    fn minizinc() {
-        let p = Puzzle::new(include_str!("../puzzles/day07.txt"));
-        p.to_minizinc();
-    }
-
-    #[test]
-    fn x_bfs() {
-        let p = Puzzle::new(include_str!("../puzzles/day07.txt"));
-        println!("{:?}", p.bfs("X"));
     }
 }
