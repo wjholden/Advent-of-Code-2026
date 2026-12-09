@@ -10,7 +10,7 @@ Rust again!
 4. `**` like dealing cards!
 5. `**` DFS/BFS, test cases, positional numbers
 6. `**` grids, inference, BFS, linear algebra (*very hard*)
-7. `**` constraint solvers
+7. `**` constraint solvers, inference, Gaussian Elimination (hard)
 8. `  `
 9. `  `
 10. `  `

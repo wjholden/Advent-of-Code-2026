@@ -1,3 +1,6 @@
+//! https://www.reddit.com/r/adventofcode/comments/1yf50r9/2026_day_7_lava_flows/
+//! I, too, lost a lot of time searching for an X in a scatter plot.
+
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use nalgebra::{Point2, Translation2};
