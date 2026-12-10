@@ -63,6 +63,8 @@ fn main() -> io::Result<()> {
     parallel_solve!(tx, days, day06, 6, include_str!("../puzzles/day06.txt"));
     parallel_solve!(tx, days, day07, 7, include_str!("../puzzles/day07.txt"));
     parallel_solve!(tx, days, day08, 8, include_str!("../puzzles/day08.txt"));
+    parallel_solve!(tx, days, day09, 9, include_str!("../puzzles/day09.txt"));
+    parallel_solve!(tx, days, day10, 10, include_str!("../puzzles/day10.txt"));
 
     drop(tx);
 
