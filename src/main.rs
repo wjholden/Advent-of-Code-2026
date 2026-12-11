@@ -78,7 +78,7 @@ fn main() -> io::Result<()> {
     parallel_solve!(tx, days, day08, 8, include_str!("../puzzles/day08.txt"));
     parallel_solve!(tx, days, day09, 9, include_str!("../puzzles/day09.txt"));
     parallel_solve!(tx, days, day10, 10, include_str!("../puzzles/day10.txt"));
-    parallel_solve!(tx, days, day11, 11, include_str!("../puzzles/day11.txt"));
+    parallel_solve!(tx, days, day11, 11, include_str!("../puzzles/day11.txt")); // 53023481699676 too low.
 
     drop(tx);
 
