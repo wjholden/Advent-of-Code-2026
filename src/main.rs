@@ -43,6 +43,19 @@ macro_rules! parallel_solve {
 
 const ROWS: usize = 3;
 const COLS: usize = 4;
+const NAMES: [&str; 11] = [
+    "Dusty Shed",
+    "Fulminating Farmland",
+    "Foggy Forest",
+    "Perilous Pier",
+    "Rhythmic Factory",
+    "Obscured Airfield",
+    "Lava Flows",
+    "Word Pass",
+    "Peaceful Parlor",
+    "Icy Expanse",
+    "Sprawling Warehouse",
+];
 
 // This is mostly modeled after https://ratatui.rs/tutorials/counter-app/basic-app/
 // and https://ratatui.rs/recipes/layout/grid/.
@@ -65,6 +78,7 @@ fn main() -> io::Result<()> {
     parallel_solve!(tx, days, day08, 8, include_str!("../puzzles/day08.txt"));
     parallel_solve!(tx, days, day09, 9, include_str!("../puzzles/day09.txt"));
     parallel_solve!(tx, days, day10, 10, include_str!("../puzzles/day10.txt"));
+    parallel_solve!(tx, days, day11, 11, include_str!("../puzzles/day11.txt"));
 
     drop(tx);
 
@@ -105,7 +119,12 @@ impl Widget for &GridElement {
         Paragraph::new(format!("{}", self))
             .block(
                 Block::bordered()
-                    .title(format!("Day {:02}", self.day))
+                    // .title(format!("Day {:02}", self.day))
+                    .title(if self.day <= NAMES.len() {
+                        String::from(NAMES[self.day - 1])
+                    } else {
+                        format!("Day {:02}", self.day)
+                    })
                     .padding(Padding::uniform(1)),
             )
             .render(area, buf);
