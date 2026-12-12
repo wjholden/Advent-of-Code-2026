@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, fmt::Display};
+use std::fmt::Display;
 
 use crate::Solver;
 
@@ -81,44 +81,6 @@ impl Instruction {
 
         solution
     }
-
-    // fn inv_range(&self, y: Range) -> Vec<Range> {
-    //     let Range(y1, y2) = y;
-    //     let mut solutions = Vec::new();
-    //     let x1 = (y1 - self.b) * self.m;
-    //     let x2 = (y2 - self.b) * self.m;
-
-    //     // Easy case: the entire range shifts together.
-    //     if self.fwd(x1) == y1 && self.fwd(x2) == y2 {
-    //         solutions.push(Range::new(x1, x2));
-    //     }
-    //     // Another easy case: the entire range is no-op.
-    //     if self.fwd(y1) == y1 && self.fwd(y2) == y2 {
-    //         solutions.push(Range::new(y1, y2));
-    //     }
-    //     // Now the hard case. Some of our range hits the branching condition, but some does not.
-    //     // We can tell this is going to happen if the input range, y, contains the condition.
-    //     if let Some(condition) = self.condition
-    //         && let y3 = condition.threshold
-    //         && Range::new(x1, x2).contains(y3)
-    //     {
-    //         // The left side of the range will shift and the right will stay put if
-    //         // we have a "<" operator.
-    //         if condition.ordering == std::cmp::Ordering::Less {
-    //             let x3 = ((y3 - 1) - self.b) * self.m;
-    //             solutions.push(Range::new(x1, x3));
-    //             solutions.push(Range::new(y3, y2));
-    //         } else {
-    //             // And it's the right side that shifts and left side that stays put when
-    //             // we have a ">" operator.
-    //             let x3 = ((y3 + 1) - self.b) * self.m;
-    //             solutions.push(Range::new(x3, x2));
-    //             solutions.push(Range::new(y1, y3));
-    //         };
-    //     }
-
-    //     solutions
-    // }
 }
 
 impl Display for Instruction {
@@ -184,7 +146,6 @@ impl Solver<isize, usize> for Puzzle {
     fn solve(&self) -> (isize, usize) {
         (
             self.run(2026),
-            // self.inv_run(self.instructions.len() - 1, BTreeSet::from([2026])),
             self.inv_range_run(self.instructions.len() - 1, Vec::from([Range(2026, 2026)])),
         )
     }
@@ -195,31 +156,11 @@ impl Puzzle {
         let mut acc = item;
         for instruction in self.instructions.iter() {
             let y = instruction.fwd(acc);
-            // println!(
-            //     "{:<51}: {} -> {}{}",
-            //     instruction.to_string(),
-            //     acc,
-            //     y,
-            //     if acc == y { " (no-op)" } else { "" }
-            // );
             assert!(instruction.inv(y).contains(&acc));
             acc = y;
         }
         acc
     }
-
-    // fn inv_run(&self, step: usize, y: BTreeSet<isize>) -> usize {
-    //     let inst = self.instructions[step];
-    //     let mut x = BTreeSet::new();
-    //     for y in y.into_iter() {
-    //         x.extend(inst.inv(y));
-    //     }
-    //     if step == 0 {
-    //         // println!("{x:?}");
-    //         return x.len();
-    //     }
-    //     self.inv_run(step - 1, x)
-    // }
 
     fn inv_range_run(&self, step: usize, y: Vec<Range>) -> usize {
         let inst = self.instructions[step];
@@ -242,7 +183,6 @@ impl Puzzle {
             }
         }
         if step == 0 {
-            // println!("{x_merged:?}");
             return x_merged.iter().map(Range::length).sum();
         }
         self.inv_range_run(step - 1, x_merged)
@@ -284,6 +224,7 @@ impl Range {
         }
     }
 
+    #[allow(unused)]
     fn contains(&self, item: isize) -> bool {
         self.0 <= item && item <= self.1
     }
