@@ -248,7 +248,7 @@ mod sprawling_warehouse {
     use super::*;
 
     const SAMPLE: &str = include_str!("../examples/day11.txt");
-    const PUZZLE: &str = include_str!("../puzzles/day11.txt");
+    // const PUZZLE: &str = include_str!("../puzzles/day11.txt");
 
     #[test]
     fn test1() {
