@@ -42,43 +42,83 @@ impl Instruction {
         solutions
     }
 
+    // I really needed some extra help with this one. My algorithm was basically
+    // correct, but modeling the ranges and getting the tricky edge cases just
+    // right was rough.
     fn inv_range(&self, y: Range) -> Vec<Range> {
         let Range(y1, y2) = y;
-        let mut solutions = Vec::new();
-        let x1 = (y1 - self.b) * self.m;
-        let x2 = (y2 - self.b) * self.m;
+        let x = Range::new((y1 - self.b) * self.m, (y2 - self.b) * self.m);
 
-        // Easy case: the entire range shifts together.
-        if self.fwd(x1) == y1 && self.fwd(x2) == y2 {
-            solutions.push(Range::new(x1, x2));
+        let Some(Condition {
+            ordering,
+            threshold,
+        }) = self.condition
+        else {
+            return vec![x];
+        };
+
+        let (shift, noop) = match ordering {
+            // Branch when x was less than the threshold.
+            std::cmp::Ordering::Less => (
+                Range::new(isize::MIN, threshold - 1),
+                Range::new(threshold, isize::MAX),
+            ),
+            // Branch when x was greater than the threshold.
+            std::cmp::Ordering::Greater => (
+                Range::new(threshold + 1, isize::MAX),
+                Range::new(isize::MIN, threshold),
+            ),
+            std::cmp::Ordering::Equal => unreachable!(),
+        };
+
+        let mut solution = Vec::with_capacity(2);
+        if let Some(x1) = Range::intersection(&x, &shift) {
+            solution.push(x1);
         }
-        // Another easy case: the entire range is no-op.
-        if self.fwd(y1) == y1 && self.fwd(y2) == y2 {
-            solutions.push(Range::new(y1, y2));
-        }
-        // Now the hard case. Some of our range hits the branching condition, but some does not.
-        // We can tell this is going to happen if the input range, y, contains the condition.
-        if let Some(condition) = self.condition
-            && let y3 = condition.threshold
-            && Range::new(x1, x2).contains(y3)
-        {
-            // The left side of the range will shift and the right will stay put if
-            // we have a "<" operator.
-            if condition.ordering == std::cmp::Ordering::Less {
-                let x3 = ((y3 - 1) - self.b) * self.m;
-                solutions.push(Range::new(x1, x3));
-                solutions.push(Range::new(y3, y2));
-            } else {
-                // And it's the right side that shifts and left side that stays put when
-                // we have a ">" operator.
-                let x3 = ((y3 + 1) - self.b) * self.m;
-                solutions.push(Range::new(x3, x2));
-                solutions.push(Range::new(y1, y3));
-            };
+        if let Some(x2) = Range::intersection(&y, &noop) {
+            solution.push(x2);
         }
 
-        solutions
+        solution
     }
+
+    // fn inv_range(&self, y: Range) -> Vec<Range> {
+    //     let Range(y1, y2) = y;
+    //     let mut solutions = Vec::new();
+    //     let x1 = (y1 - self.b) * self.m;
+    //     let x2 = (y2 - self.b) * self.m;
+
+    //     // Easy case: the entire range shifts together.
+    //     if self.fwd(x1) == y1 && self.fwd(x2) == y2 {
+    //         solutions.push(Range::new(x1, x2));
+    //     }
+    //     // Another easy case: the entire range is no-op.
+    //     if self.fwd(y1) == y1 && self.fwd(y2) == y2 {
+    //         solutions.push(Range::new(y1, y2));
+    //     }
+    //     // Now the hard case. Some of our range hits the branching condition, but some does not.
+    //     // We can tell this is going to happen if the input range, y, contains the condition.
+    //     if let Some(condition) = self.condition
+    //         && let y3 = condition.threshold
+    //         && Range::new(x1, x2).contains(y3)
+    //     {
+    //         // The left side of the range will shift and the right will stay put if
+    //         // we have a "<" operator.
+    //         if condition.ordering == std::cmp::Ordering::Less {
+    //             let x3 = ((y3 - 1) - self.b) * self.m;
+    //             solutions.push(Range::new(x1, x3));
+    //             solutions.push(Range::new(y3, y2));
+    //         } else {
+    //             // And it's the right side that shifts and left side that stays put when
+    //             // we have a ">" operator.
+    //             let x3 = ((y3 + 1) - self.b) * self.m;
+    //             solutions.push(Range::new(x3, x2));
+    //             solutions.push(Range::new(y1, y3));
+    //         };
+    //     }
+
+    //     solutions
+    // }
 }
 
 impl Display for Instruction {
@@ -191,7 +231,7 @@ impl Puzzle {
         let mut x_merged = Vec::new();
         for r1 in x.into_iter() {
             if let Some(r2) = x_merged.pop() {
-                if let Some(merged) = Range::merge(&r1, &r2) {
+                if let Some(merged) = Range::union(&r1, &r2) {
                     x_merged.push(merged);
                 } else {
                     x_merged.push(r2);
@@ -217,7 +257,7 @@ impl Range {
         Self(a.min(b), a.max(b))
     }
 
-    fn merge(r1: &Self, r2: &Self) -> Option<Self> {
+    fn union(r1: &Self, r2: &Self) -> Option<Self> {
         let (left, right) = if r1.0 <= r2.0 { (r1, r2) } else { (r2, r1) };
         if left == right {
             Some(*left)
@@ -229,6 +269,16 @@ impl Range {
             Some(*left)
         } else if left.1 + 1 >= right.0 {
             Some(Self(left.0, right.1))
+        } else {
+            None
+        }
+    }
+
+    fn intersection(r1: &Self, r2: &Self) -> Option<Self> {
+        let start = r1.0.max(r2.0);
+        let end = r1.1.min(r2.1);
+        if start <= end {
+            Some(Self(start, end))
         } else {
             None
         }
@@ -279,8 +329,8 @@ mod sprawling_warehouse {
             (Range(1, 1), Range(2, 2), Some(Range(1, 2))),    // adjacent unit ranges
             (Range(1, 1), Range(3, 3), None),                 // disjoint unit ranges
         ] {
-            assert_eq!(Range::merge(&r1, &r2), expect);
-            assert_eq!(Range::merge(&r2, &r1), expect);
+            assert_eq!(Range::union(&r1, &r2), expect);
+            assert_eq!(Range::union(&r2, &r1), expect);
         }
     }
 }
