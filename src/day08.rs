@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use crate::Solver;
 
 pub struct Puzzle {
@@ -8,7 +6,7 @@ pub struct Puzzle {
     length: usize,
 }
 
-impl Solver<String, usize> for Puzzle {
+impl Solver<String, String> for Puzzle {
     fn new(input: &str) -> Self {
         let tokens: Vec<_> = input.split_ascii_whitespace().collect();
         Self {
@@ -18,10 +16,12 @@ impl Solver<String, usize> for Puzzle {
         }
     }
 
-    fn solve(&self) -> (String, usize) {
+    fn solve(&self) -> (String, String) {
         let part1 = self.generate(&self.seed.as_bytes());
         let s = str::from_utf8(&part1).unwrap();
-        (s.to_owned(), 0)
+        let it = (self.start..self.start + self.length).map(|i| self.get(100000000000000 + i - 1));
+        let part2 = String::from_iter(it);
+        (s.to_owned(), part2)
     }
 }
 
@@ -41,64 +41,24 @@ impl Puzzle {
         password[self.start - 1..self.length + self.start - 1].to_vec()
     }
 
-    fn generate_indices(&self) {
-        let mut password = Vec::from_iter(1..=5);
-        let mut n = 1;
-        while password.len() < self.start + self.length {
-            let start = n - 1;
-            let end = 2 * n - 1;
-            for i in (start..end).rev() {
-                password.push(i + 1);
-            }
-            n += 1;
+    fn get(&self, i: usize) -> char {
+        if i < self.seed.len() {
+            return self.seed.as_bytes()[i] as char;
         }
-
-        println!("x,y");
-        password
-            .iter()
-            .enumerate()
-            .for_each(|(x, y)| println!("{x},{y}"));
-
-        // // println!("{password:?}");
-        // for i in 0..password.len() - 1 {
-        //     let a = password[i];
-        //     let b = password[i + 1];
-
-        //     // // Lower:
-        //     // if i > 10 && a < b {
-        //     //     println!("{i},{a}");
-        //     // }
-
-        //     // Upper
-        //     if i > 10 && a < b {
-        //         println!("{},{b}", i + 1);
-        //     }
-        // }
+        let b = self.seed.len(); // offset from seed length
+        let s = 1 + inv_triangular(i - b); // step
+        let j = i - triangular(s - 1) - b; // index within step
+        let p = 2 * s - j - 2; // predecessor value that fills P[i]
+        self.get(p)
     }
+}
 
-    fn part2(&self) -> String {
-        let mut history = HashMap::new();
-        let mut obj = Puzzle {
-            seed: String::default(),
-            start: 0,
-            length: self.length,
-        };
-        let domain: Vec<_> = self.seed.chars().collect();
-        for start in 1..1000 {
-            obj.start = start;
-            let result = obj.generate(&domain).iter().collect::<String>();
-            if let Some(previous) = history.get(&result) {
-                println!(
-                    "cycle is between current {start} and {previous} (len={})",
-                    start - previous
-                );
-                // return String::default();
-            } else {
-                history.insert(result, start);
-            }
-        }
-        unreachable!()
-    }
+fn triangular(x: usize) -> usize {
+    x * (x + 1) / 2
+}
+
+fn inv_triangular(t: usize) -> usize {
+    (usize::isqrt(8 * t + 1) - 1) / 2
 }
 
 #[cfg(test)]
@@ -106,11 +66,14 @@ mod word_pass {
     use super::*;
 
     const SAMPLE: &str = include_str!("../examples/day08.txt");
+    const PUZZLE: &str = include_str!("../puzzles/day08.txt");
 
     #[test]
     fn test() {
         let p = Puzzle::new(SAMPLE);
-        assert_eq!(p.solve().0, "dceacbed");
+        let (part1, part2) = p.solve();
+        assert_eq!(part1, "dceacbed");
+        assert_eq!(part2, "edebcaac");
     }
 
     #[test]
@@ -134,8 +97,58 @@ mod word_pass {
     }
 
     #[test]
-    fn p2() {
-        let p = Puzzle::new(include_str!("../puzzles/day08.txt"));
-        p.generate_indices();
+    fn predict() {
+        let p = Puzzle::new(PUZZLE);
+        triangulate(p.seed.len());
+    }
+
+    fn triangulate(seed_length: usize) {
+        let b = seed_length;
+        // let T = |x: usize| x * (x + 1) / 2;
+        // let T_inv = |t: usize| (usize::isqrt(8 * t + 1) - 1) / 2;
+        let password = generate_sequence(100, b);
+        let mut pw_it = password.iter().skip(b);
+        let mut seq = b..;
+        println!("i,step,inner,T(step),P[i]");
+        for s in 0..8 {
+            for j in 0..s {
+                let i = seq.next().unwrap();
+                let step = 1 + inv_triangular(i - b);
+                let t = triangular(step);
+                let inner = i - triangular(step - 1) - b;
+                // let x = T(step - 1) - inner;
+                let p1 = 2 * step - inner - 2;
+                let p2 = *pw_it.next().unwrap();
+                println!("{i},{step},{inner},{t},{p1},{p2}");
+
+                // I can get the step from just b and i.
+                assert_eq!(s, 1 + inv_triangular(i - b));
+
+                // I can get j from the last step.
+                assert_eq!(j, i - triangular(step - 1) - b);
+
+                // So now we can get P[i] from our calculated step and j.
+                assert_eq!(p1, p2);
+            }
+            println!();
+        }
+    }
+
+    fn generate_sequence(length: usize, seed_length: usize) -> Vec<usize> {
+        let mut password = Vec::from_iter(0..seed_length);
+        let mut n = 1;
+        while password.len() < length {
+            let start = n - 1;
+            let end = 2 * n - 1;
+            for c in (start..end).rev() {
+                password.push(c);
+            }
+            // let slice = (&password[start..end]).to_owned();
+            // for &c in slice.iter().rev() {
+            //     password.push(c);
+            // }
+            n += 1;
+        }
+        password
     }
 }

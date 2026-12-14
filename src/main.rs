@@ -43,7 +43,7 @@ macro_rules! parallel_solve {
 
 const ROWS: usize = 3;
 const COLS: usize = 4;
-const NAMES: [&str; 11] = [
+const NAMES: [&str; 12] = [
     "Dusty Shed",
     "Fulminating Farmland",
     "Foggy Forest",
@@ -55,6 +55,7 @@ const NAMES: [&str; 11] = [
     "Peaceful Parlor",
     "Icy Expanse",
     "Sprawling Warehouse",
+    "Unfathomable Workshop",
 ];
 
 // This is mostly modeled after https://ratatui.rs/tutorials/counter-app/basic-app/

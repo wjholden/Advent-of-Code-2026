@@ -1,3 +1,7 @@
+# This program is a failed attempt to invert Day 8's generating function with
+# a neural network. Apparently ANNs are not well-suited to this task due to
+# the noisiness of the function.
+
 function generate_indices(seed, limit)
     password = collect(seed)
     n = 1

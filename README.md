@@ -11,7 +11,7 @@ Rust again!
 5. `**` DFS/BFS, test cases, positional numbers
 6. `**` grids, inference, BFS, linear algebra (*very hard*)
 7. `**` constraint solvers, inference, Gaussian Elimination (hard)
-8. `* `
+8. `**` PRNGs, inverse functions, triangular numbers
 9. `* `
 10. `**` BFS, A*
 11. `**` inverse functions, cannot brute force, ranges
