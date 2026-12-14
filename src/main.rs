@@ -120,12 +120,7 @@ impl Widget for &GridElement {
         Paragraph::new(format!("{}", self))
             .block(
                 Block::bordered()
-                    // .title(format!("Day {:02}", self.day))
-                    .title(if self.day <= NAMES.len() {
-                        String::from(NAMES[self.day - 1])
-                    } else {
-                        format!("Day {:02}", self.day)
-                    })
+                    .title(format!("Day {:02}: {}", self.day, NAMES[self.day - 1]))
                     .padding(Padding::uniform(1)),
             )
             .render(area, buf);

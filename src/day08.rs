@@ -1,3 +1,26 @@
+//! Took me a long time to spot this sequence.
+//!
+//! ```text
+//! > head(data)
+//! # A tibble: 6 × 5
+//!       i  step     j     t parent
+//!   <dbl> <dbl> <dbl> <dbl>  <dbl>
+//! 1     5     1     0     1      0
+//! 2     6     2     0     3      2
+//! 3     7     2     1     3      1
+//! 4     8     3     0     6      4
+//! 5     9     3     1     6      3
+//! 6    10     3     2     6      2
+//! > lm(data = data, formula = parent ~ step + j)
+//!
+//! Call:
+//! lm(formula = parent ~ step + j, data = data)
+//!
+//! Coefficients:
+//! (Intercept)         step            j  
+//!          -2            2           -1  
+//! ```
+
 use crate::Solver;
 
 pub struct Puzzle {
@@ -66,7 +89,7 @@ mod word_pass {
     use super::*;
 
     const SAMPLE: &str = include_str!("../examples/day08.txt");
-    const PUZZLE: &str = include_str!("../puzzles/day08.txt");
+    // const PUZZLE: &str = include_str!("../puzzles/day08.txt");
 
     #[test]
     fn test() {
@@ -98,7 +121,7 @@ mod word_pass {
 
     #[test]
     fn predict() {
-        let p = Puzzle::new(PUZZLE);
+        let p = Puzzle::new(SAMPLE);
         triangulate(p.seed.len());
     }
 
@@ -109,17 +132,15 @@ mod word_pass {
         let password = generate_sequence(100, b);
         let mut pw_it = password.iter().skip(b);
         let mut seq = b..;
-        println!("i,step,inner,T(step),P[i]");
+        println!("i,step,j,t,parent");
         for s in 0..8 {
             for j in 0..s {
                 let i = seq.next().unwrap();
                 let step = 1 + inv_triangular(i - b);
                 let t = triangular(step);
                 let inner = i - triangular(step - 1) - b;
-                // let x = T(step - 1) - inner;
-                let p1 = 2 * step - inner - 2;
-                let p2 = *pw_it.next().unwrap();
-                println!("{i},{step},{inner},{t},{p1},{p2}");
+                let p = *pw_it.next().unwrap();
+                println!("{i},{step},{inner},{t},{p}");
 
                 // I can get the step from just b and i.
                 assert_eq!(s, 1 + inv_triangular(i - b));
@@ -128,9 +149,9 @@ mod word_pass {
                 assert_eq!(j, i - triangular(step - 1) - b);
 
                 // So now we can get P[i] from our calculated step and j.
-                assert_eq!(p1, p2);
+                assert_eq!(p, 2 * step - inner - 2);
             }
-            println!();
+            // println!();
         }
     }
 
