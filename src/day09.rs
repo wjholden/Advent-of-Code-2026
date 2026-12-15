@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::{collections::HashSet, fmt::Display};
 
 use nalgebra::DMatrix;
 
@@ -128,8 +128,6 @@ impl Mainboard {
             changes = change_count > 0;
         }
 
-        // println!("{}", mainboard);
-
         mainboard
     }
 
@@ -151,6 +149,65 @@ impl Mainboard {
             }
         }
         total
+    }
+
+    fn is_circuit(&self) -> bool {
+        if self.0.iter().any(|&c| c == '.') {
+            return false;
+        }
+
+        let mut board = self.0.clone();
+        let mut position = (0usize, 0usize);
+        let (mut dr, mut dc) = (0isize, 1isize);
+        assert_eq!(board[position], 'F');
+        let mut visited = HashSet::new();
+
+        // Procedure to move is:
+        // - log old position
+        // - update position using old direction
+        // - update direction.
+        loop {
+            // Log position
+            if visited.contains(&position) {
+                if position != (0, 0) {
+                    println!("self loop");
+                    return false; // we've looped back to a position we saw before, but not the start.
+                }
+                break; // candidate solution
+            } else {
+                visited.insert(position);
+            }
+
+            if board[position] == '#' {
+                // we ran into a wall before finishing the circuit
+                return false;
+            } else {
+                board[position] = '#';
+            }
+
+            // Update position
+            position = (
+                position.0.wrapping_add_signed(dr),
+                position.1.wrapping_add_signed(dc),
+            );
+
+            // Update direction
+            let Some(tile) = board.get(position) else {
+                return false; // we escaped the board
+            };
+            match tile {
+                '#' | '-' | '|' => (), // no change
+                'L' | '7' => (dr, dc) = (dc, dr),
+                'J' | 'F' => (dr, dc) = (-dc, -dr),
+                other => panic!("unexpected symbol {other} on board"),
+            }
+        }
+
+        // We went all the way around without escaping the board, bumping into a wall, or
+        // intersecting the circuit before returning to the start. What we have is a circuit,
+        // but is the entire board connected? This is why we replaced every position with '#'
+        // during the traversal. Everything on the board should now be a '#'.
+        board.iter().all(|&c| c == '#')
     }
 }
 
@@ -206,5 +263,11 @@ mod peaceful_parlor {
     #[test]
     fn fill4() {
         Puzzle::new(include_str!("../puzzles/day09.txt")).part1();
+    }
+
+    #[test]
+    fn racetrack() {
+        assert!(Puzzle::new(SAMPLE2).0.is_circuit());
+        assert!(!Puzzle::new(SAMPLE1).0.fill().is_circuit());
     }
 }
