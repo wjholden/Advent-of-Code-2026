@@ -18,6 +18,7 @@ pub mod day10;
 pub mod day11;
 pub mod day12;
 
+/// From 2018. See https://github.com/wjholden/Advent-of-Code-2018/blob/master/src/lib.rs.
 pub trait DisjointSet<T> {
     fn new() -> Self;
     fn makeset(&mut self, x: T);
@@ -60,17 +61,3 @@ where
         }
     }
 }
-
-// impl<T: PartialEq> PathCompressedTreeDisjointSet<T> {
-//     fn is_connected(&self) -> bool {
-//         let m = self.parent.borrow();
-//         let mut it = m.values();
-//         let first = it.next().unwrap();
-//         for rest in it {
-//             if *first != *rest {
-//                 return false;
-//             }
-//         }
-//         true
-//     }
-// }
