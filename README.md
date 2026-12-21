@@ -26,6 +26,8 @@ Rust again!
 - Switching from a recursive DFS with `HashSet` to an iterative BFS with a fixed-size array resulted in a 5x speedup. Use feature flag `-F day5-dfs` for comparison.
 - `format!` ignores width parameters (i.e., `format!("{my_struct:5}")`) when your object calls its own `Display` implementation. An easy workaround is to build a string, such as `format!("{:5}", my_struct.to_string())`.
 - `let Some(...) = ... else {}` is a nice idiom for guard clauses, avoiding unnecessary indentation.
+- Cloning `self` to a mutable copy has been a source of annoying bugs for me. I forget to reference the name of the copy instead of `self`. Probably an [anti-pattern](https://rust-unofficial.github.io/patterns/anti_patterns/borrow_clone.html) anyways.
+- `usize::wrapping_add_signed` with an array of constants `[(-1, 0), (1, 0), (0, -1), (0, 1)]` has become part of my standard approach to grid problems. Calls to `get` in [ndarray](https://docs.rs/ndarray/latest/ndarray/struct.ArrayBase.html#method.get), [nalgebra](https://docs.rs/nalgebra/latest/nalgebra/base/struct.Matrix.html#method.get), and [HashMap](https://doc.rust-lang.org/std/collections/struct.HashMap.html#method.get) all return `Option` values. The `None` value expresses that you have exited the boundaries of the grid.
 
 # References
 - https://asibahi.github.io/thoughts/a-gentle-introduction-to-z3/
