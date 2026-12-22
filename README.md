@@ -2,6 +2,16 @@
 
 Rust again!
 
+I mostly did these by hand this year. There were a few problems where I took some assistance from AI in debugging.
+In 2026, I have generally found that [Gemini](https://google.com/ai) is excellent at spotting mistakes, optimization
+opportunities, and minor design flaws in otherwise architecturally-sound codebases, but the model sent me down some
+dead ends where my approach was doomed from the start. Sometimes the model was very helpful to not only locate the
+error but to didactically point out the indicator leading to the root cause. Other times, the model was confidently
+wrong about its approach even after a challenge. Maybe we've turned sychophancy down too much.
+
+Advent of Code 2026 participation is [significantly down from last year](https://www.reddit.com/r/adventofcode/comments/1yjhy2g/2026_unofficial_aoc_2026_survey_results/).
+I suspect that people no longer value coding skill anymore, as many models can now one-shot these problems.
+
 # Daily Themes and Stars
 
 1. `**` tally, refactoring

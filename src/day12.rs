@@ -3,7 +3,7 @@ use std::{
     collections::{BinaryHeap, HashMap, VecDeque},
 };
 
-use nalgebra::DMatrix;
+use nalgebra::{DMatrix, Matrix4};
 use ordered_float::OrderedFloat;
 
 use crate::{
@@ -24,7 +24,7 @@ const ENTRANCES: [Direction; 4] = [
     Direction::East,
 ];
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Direction {
     North,
     South,
@@ -74,11 +74,20 @@ impl Direction {
             Direction::East => Direction::West,
         }
     }
+
+    fn as_signed_pair(&self) -> (isize, isize) {
+        match self {
+            Direction::North => (-1, 0),
+            Direction::South => (1, 0),
+            Direction::West => (0, -1),
+            Direction::East => (0, 1),
+        }
+    }
 }
 
 pub struct Puzzle {
     rooms: HashMap<Room, DMatrix<char>>,
-    distances: HashMap<char, DMatrix<f64>>,
+    distances: HashMap<char, Matrix4<f64>>,
 }
 
 impl Solver<f64, String> for Puzzle {
@@ -106,7 +115,7 @@ impl Solver<f64, String> for Puzzle {
                 // doesn't realize that this results in an irrefutable pattern.
                 continue;
             };
-            let mut d = DMatrix::from_element(4, 4, f64::INFINITY);
+            let mut d = Matrix4::from_element(f64::INFINITY);
             for (i, u) in ENTRANCES.iter().enumerate() {
                 let delta = bfs_distance(u.coordinate(), m);
                 for (j, v) in ENTRANCES.iter().enumerate() {
@@ -123,7 +132,8 @@ impl Solver<f64, String> for Puzzle {
 
     fn solve(&self) -> (f64, String) {
         (
-            self.navigate(0, 'T', Direction::West, Direction::East),
+            // self.navigate(0, 'T', Direction::West, Direction::East),
+            self.navigate2(),
             String::from("Merry Christmas!"),
         )
     }
@@ -184,32 +194,75 @@ impl Puzzle {
             .map(|r| ((*r, 0), self.distances[r].clone()))
             .collect();
 
-        let mut distance_buffer = DMatrix::from_element(19, 19, OrderedFloat(f64::INFINITY));
-
-        let dijkstra = |room: char, level: usize| {
-            let mut frontier = BinaryHeap::new();
-            let mut internal_d = DMatrix::from_element(4, 4, f64::INFINITY);
-            for entrance in ENTRANCES {
-                distance_buffer.fill(OrderedFloat(f64::INFINITY));
-                frontier.push(Reverse((OrderedFloat(0.0), entrance.coordinate())));
-                while let Some(Reverse((OrderedFloat(dist), r))) = frontier.pop() {
-                    if dist < internal_d[r] {
-                        internal_d[r] = dist;
-                        for (dr, dc) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-                            // left off right here...
-                        }
-                    }
-                }
-                frontier.clear();
+        for depth in 1..8 {
+            for &r in rooms.iter() {
+                let recursive_room = &self.rooms[&Recursive(r)];
+                let room_dist = dijkstra(recursive_room, depth, &d);
+                d.insert((r, depth), room_dist);
             }
-            d
-        };
-
-        for depth in 1..=8 {
-            for r in rooms.iter() {}
         }
-        todo!()
+
+        let t_recursive_room = &self.rooms[&Recursive('T')];
+        let t_outer_dist = dijkstra(t_recursive_room, 8, &d);
+        t_outer_dist[(Direction::West.index(), Direction::East.index())]
     }
+}
+
+fn dijkstra(
+    recursive_room: &DMatrix<char>,
+    depth: usize,
+    lower: &HashMap<(char, usize), Matrix4<f64>>,
+) -> Matrix4<f64> {
+    let mut result = Matrix4::from_element(f64::INFINITY);
+    for entrance in ENTRANCES {
+        let mut queue = BinaryHeap::new();
+        let starting_position = entrance.coordinate();
+        let starting_direction = entrance.opposite();
+        queue.push(Reverse((
+            OrderedFloat(0.0_f64),
+            starting_position,
+            starting_direction,
+        )));
+        let mut d = DMatrix::from_element(19, 19, f64::INFINITY);
+
+        // You would think this would get initialized as a zero, but I think we need to leave it as an infinity
+        // because we're going to include the weight of that starting tile.
+        // d[starting_position] = 0.0;
+
+        while let Some(Reverse((OrderedFloat(dist), (row, col), d_in))) = queue.pop() {
+            assert!(dist.is_finite());
+            if dist < d[(row, col)] {
+                d[(row, col)] = dist;
+            }
+            for d_out in ENTRANCES {
+                if d_out == d_in {
+                    continue;
+                }
+                let Some(&c) = recursive_room.get((row, col)) else {
+                    continue;
+                };
+                let weight = lower[&(c, depth - 1)][(d_in.index(), d_out.index())];
+                if !weight.is_finite() {
+                    continue;
+                }
+                let (dr, dc) = d_out.as_signed_pair();
+                let next_position = (row.wrapping_add_signed(dr), col.wrapping_add_signed(dc));
+                if d.get(next_position).is_none() {
+                    continue; // we went out of bounds
+                }
+                queue.push(Reverse((
+                    OrderedFloat(dist + weight),
+                    next_position,
+                    d_out.opposite(),
+                )));
+            }
+        }
+
+        for v in ENTRANCES {
+            result[(entrance.index(), v.index())] = d[v.coordinate()];
+        }
+    }
+    result
 }
 
 fn bfs_distance(start: (usize, usize), m: &DMatrix<char>) -> HashMap<(usize, usize), usize> {
@@ -344,10 +397,10 @@ mod unfathomable_workshop {
         println!("Distances for {room}: {}", p.distances[&room]);
     }
 
-    /// This doomed approach is from a misunderstanding of the problem.
-    #[test]
-    fn just_solve() {
-        let p = Puzzle::new(PUZZLE);
-        p.navigate(8, 'T', Direction::West, Direction::East);
-    }
+    // /// This doomed approach is from a misunderstanding of the problem.
+    // #[test]
+    // fn just_solve() {
+    //     let p = Puzzle::new(PUZZLE);
+    //     p.navigate(8, 'T', Direction::West, Direction::East);
+    // }
 }
