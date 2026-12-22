@@ -25,7 +25,7 @@ I suspect that people no longer value coding skill anymore, as many models can n
 9. `**` grids, inference, circuits, connected paths, exponential-time complexity
 10. `**` BFS, A*
 11. `**` inverse functions, cannot brute force, ranges
-12. `  `
+12. `**` dynamic programming, recursion, pathfinding
 
 # Lessons Learned
 - `Vec::swap_remove` is a faster way to remove elements _if_ your application does not need to preserve element order.
@@ -38,6 +38,7 @@ I suspect that people no longer value coding skill anymore, as many models can n
 - `let Some(...) = ... else {}` is a nice idiom for guard clauses, avoiding unnecessary indentation.
 - Cloning `self` to a mutable copy has been a source of annoying bugs for me. I forget to reference the name of the copy instead of `self`. Probably an [anti-pattern](https://rust-unofficial.github.io/patterns/anti_patterns/borrow_clone.html) anyways.
 - `usize::wrapping_add_signed` with an array of constants `[(-1, 0), (1, 0), (0, -1), (0, 1)]` has become part of my standard approach to grid problems. Calls to `get` in [ndarray](https://docs.rs/ndarray/latest/ndarray/struct.ArrayBase.html#method.get), [nalgebra](https://docs.rs/nalgebra/latest/nalgebra/base/struct.Matrix.html#method.get), and [HashMap](https://doc.rust-lang.org/std/collections/struct.HashMap.html#method.get) all return `Option` values. The `None` value expresses that you have exited the boundaries of the grid.
+- Day 12 was one of those problems where you definitely need to look at the input before searching for a general solution.
 
 # References
 - https://asibahi.github.io/thoughts/a-gentle-introduction-to-z3/

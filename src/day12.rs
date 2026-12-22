@@ -1,9 +1,13 @@
+//! Definitely needed some help with this one. This took me days. I definitely empathize with
+//! [https://www.reddit.com/r/adventofcode/comments/1yj7vmp/2026_day_12_part_1_i_have_no_idea_how_to_approach/](this guy).
+//! Took me two attempts to get the approach right and some AI help to get the details right.
 use std::{
     cmp::Reverse,
     collections::{BinaryHeap, HashMap, VecDeque},
 };
 
 use nalgebra::{DMatrix, Matrix4};
+use ndarray::Array3;
 use ordered_float::OrderedFloat;
 
 use crate::{
@@ -51,21 +55,6 @@ impl Direction {
         }
     }
 
-    fn to(src: &(usize, usize), dst: &(usize, usize)) -> Self {
-        assert!((src.0 == dst.0 || src.1 == dst.1) && !(src.0 == dst.0 && src.1 == dst.1));
-        if src.0 < dst.0 {
-            Direction::South
-        } else if src.0 > dst.0 {
-            Direction::North
-        } else if src.1 < dst.1 {
-            Direction::East
-        } else if src.1 > dst.1 {
-            Direction::West
-        } else {
-            unreachable!()
-        }
-    }
-
     fn opposite(&self) -> Self {
         match self {
             Direction::North => Direction::South,
@@ -93,7 +82,7 @@ pub struct Puzzle {
 impl Solver<f64, String> for Puzzle {
     fn new(input: &str) -> Self {
         let mut rooms = HashMap::new();
-        let mut it = input.trim().split("\n\n").into_iter().peekable();
+        let mut it = input.trim().split("\n\n").peekable();
         let parse = |s: &str| -> DMatrix<char> {
             let rows = s.lines().count();
             let cols = s.lines().next().unwrap().len();
@@ -101,7 +90,7 @@ impl Solver<f64, String> for Puzzle {
         };
         while it.peek().is_some() {
             let room = it.next().unwrap().trim();
-            let label = room.chars().into_iter().nth(6).unwrap();
+            let label = room.chars().nth(6).unwrap();
             let recursive = parse(it.next().unwrap());
             let mundane = parse(it.next().unwrap());
             rooms.insert(Room::Recursive(label), recursive);
@@ -131,70 +120,16 @@ impl Solver<f64, String> for Puzzle {
     }
 
     fn solve(&self) -> (f64, String) {
-        (
-            // self.navigate(0, 'T', Direction::West, Direction::East),
-            self.navigate2(),
-            String::from("Merry Christmas!"),
-        )
+        (self.navigate2(), String::from("Merry Christmas!"))
     }
 }
 
 impl Puzzle {
-    #[deprecated]
-    fn navigate(&self, depth: usize, board: char, src: Direction, dst: Direction) -> f64 {
-        assert_ne!(src, dst);
-
-        println!("At depth {depth}, explore {board} from {src:?} to {dst:?}");
-
-        // Base case.
-        if depth == 0 {
-            println!("base case");
-            let i = src.index();
-            let j = dst.index();
-            println!("{}", self.distances[&board]);
-            dbg![i, j];
-            return self.distances[&board][(i, j)];
-        }
-
-        println!("recursive case");
-        let mut path_record = Vec::new();
-
-        // Recursive case.
-        let mut distance = 0.0;
-        let mundane = &self.rooms[&Mundane(board)];
-        let recursive = &self.rooms[&Recursive(board)];
-        let path = bfs_path(src.coordinate(), dst.coordinate(), mundane);
-        let mut din = src;
-        let mut dout = src;
-        let mut it = path.iter().enumerate().peekable();
-        // Can't use a for loop here because it takes exclusive ownership of the iterator.
-        while let Some((i, u)) = it.next() {
-            if i > 0 {
-                din = dout.opposite();
-            }
-            dout = if let Some((_, v)) = it.peek() {
-                Direction::to(u, v)
-            } else {
-                dst
-            };
-            let child = recursive[*u];
-            let child_distance = self.navigate(depth - 1, child, din, dout);
-            assert!(child_distance.is_finite());
-            distance += child_distance;
-            path_record.push((child, child_distance));
-        }
-        println!("Recursive path: {path_record:?}");
-        distance
-    }
-
     fn navigate2(&self) -> f64 {
         let rooms: Vec<_> = self.distances.keys().cloned().collect();
-        let mut d: HashMap<_, _> = rooms
-            .iter()
-            .map(|r| ((*r, 0), self.distances[r].clone()))
-            .collect();
+        let mut d: HashMap<_, _> = rooms.iter().map(|r| ((*r, 0), self.distances[r])).collect();
 
-        for depth in 1..8 {
+        for depth in 1..=8 {
             for &r in rooms.iter() {
                 let recursive_room = &self.rooms[&Recursive(r)];
                 let room_dist = dijkstra(recursive_room, depth, &d);
@@ -203,7 +138,7 @@ impl Puzzle {
         }
 
         let t_recursive_room = &self.rooms[&Recursive('T')];
-        let t_outer_dist = dijkstra(t_recursive_room, 8, &d);
+        let t_outer_dist = dijkstra(t_recursive_room, 9, &d);
         t_outer_dist[(Direction::West.index(), Direction::East.index())]
     }
 }
@@ -214,52 +149,51 @@ fn dijkstra(
     lower: &HashMap<(char, usize), Matrix4<f64>>,
 ) -> Matrix4<f64> {
     let mut result = Matrix4::from_element(f64::INFINITY);
+    let (rows, cols) = recursive_room.shape();
     for entrance in ENTRANCES {
         let mut queue = BinaryHeap::new();
-        let starting_position = entrance.coordinate();
-        let starting_direction = entrance.opposite();
+        let mut dists = Array3::from_elem((rows, cols, 4), f64::INFINITY);
+
+        let (start_row, start_col) = entrance.coordinate();
         queue.push(Reverse((
             OrderedFloat(0.0_f64),
-            starting_position,
-            starting_direction,
+            (start_row, start_col),
+            entrance,
         )));
-        let mut d = DMatrix::from_element(19, 19, f64::INFINITY);
-
-        // You would think this would get initialized as a zero, but I think we need to leave it as an infinity
-        // because we're going to include the weight of that starting tile.
-        // d[starting_position] = 0.0;
+        dists[(start_row, start_col, entrance.index())] = 0.0;
 
         while let Some(Reverse((OrderedFloat(dist), (row, col), d_in))) = queue.pop() {
             assert!(dist.is_finite());
-            if dist < d[(row, col)] {
-                d[(row, col)] = dist;
+            if dist > dists[(row, col, d_in.index())] {
+                continue;
             }
+            let c = recursive_room[(row, col)];
             for d_out in ENTRANCES {
-                if d_out == d_in {
-                    continue;
-                }
-                let Some(&c) = recursive_room.get((row, col)) else {
-                    continue;
-                };
                 let weight = lower[&(c, depth - 1)][(d_in.index(), d_out.index())];
                 if !weight.is_finite() {
                     continue;
                 }
+                let exit_dist = dist + weight;
                 let (dr, dc) = d_out.as_signed_pair();
-                let next_position = (row.wrapping_add_signed(dr), col.wrapping_add_signed(dc));
-                if d.get(next_position).is_none() {
-                    continue; // we went out of bounds
-                }
-                queue.push(Reverse((
-                    OrderedFloat(dist + weight),
-                    next_position,
-                    d_out.opposite(),
-                )));
-            }
-        }
+                let nr = row.wrapping_add_signed(dr);
+                let nc = col.wrapping_add_signed(dc);
 
-        for v in ENTRANCES {
-            result[(entrance.index(), v.index())] = d[v.coordinate()];
+                if nr >= rows || nc >= cols {
+                    if (row, col) == d_out.coordinate() {
+                        let ij = (entrance.index(), d_out.index());
+                        result[ij] = result[ij].min(exit_dist);
+                    }
+                    continue;
+                }
+
+                let next_in = d_out.opposite();
+                let next_dist = exit_dist + 1.0;
+                let slot = &mut dists[(nr, nc, next_in.index())];
+                if next_dist < *slot {
+                    *slot = next_dist;
+                    queue.push(Reverse((OrderedFloat(next_dist), (nr, nc), next_in)));
+                }
+            }
         }
     }
     result
@@ -287,39 +221,6 @@ fn bfs_distance(start: (usize, usize), m: &DMatrix<char>) -> HashMap<(usize, usi
         }
     }
     d
-}
-
-#[deprecated]
-fn bfs_path(src: (usize, usize), dst: (usize, usize), m: &DMatrix<char>) -> Vec<(usize, usize)> {
-    let mut parent = HashMap::new();
-    let mut frontier = VecDeque::from([src]);
-    while let Some(position) = frontier.pop_front() {
-        let (row, col) = position;
-        for (dr, dc) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
-            let new_position = (row.wrapping_add_signed(dr), col.wrapping_add_signed(dc));
-            match m.get(new_position) {
-                Some('.') => {
-                    if !parent.contains_key(&new_position) {
-                        parent.insert(new_position, position);
-                        frontier.push_back(new_position);
-                    }
-                    if new_position == dst {
-                        break;
-                    }
-                }
-                None | Some('#') => continue,
-                _ => unreachable!(),
-            }
-        }
-    }
-    let mut path = vec![dst];
-    while let Some(tail) = path.last()
-        && *tail != src
-    {
-        path.push(parent[tail]);
-    }
-    path.reverse();
-    path
 }
 
 #[cfg(test)]
@@ -397,10 +298,39 @@ mod unfathomable_workshop {
         println!("Distances for {room}: {}", p.distances[&room]);
     }
 
-    // /// This doomed approach is from a misunderstanding of the problem.
-    // #[test]
-    // fn just_solve() {
-    //     let p = Puzzle::new(PUZZLE);
-    //     p.navigate(8, 'T', Direction::West, Direction::East);
-    // }
+    fn bfs_path(
+        src: (usize, usize),
+        dst: (usize, usize),
+        m: &DMatrix<char>,
+    ) -> Vec<(usize, usize)> {
+        let mut parent = HashMap::new();
+        let mut frontier = VecDeque::from([src]);
+        while let Some(position) = frontier.pop_front() {
+            let (row, col) = position;
+            for (dr, dc) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                let new_position = (row.wrapping_add_signed(dr), col.wrapping_add_signed(dc));
+                match m.get(new_position) {
+                    Some('.') => {
+                        if !parent.contains_key(&new_position) {
+                            parent.insert(new_position, position);
+                            frontier.push_back(new_position);
+                        }
+                        if new_position == dst {
+                            break;
+                        }
+                    }
+                    None | Some('#') => continue,
+                    _ => unreachable!(),
+                }
+            }
+        }
+        let mut path = vec![dst];
+        while let Some(tail) = path.last()
+            && *tail != src
+        {
+            path.push(parent[tail]);
+        }
+        path.reverse();
+        path
+    }
 }
