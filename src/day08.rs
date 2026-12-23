@@ -40,7 +40,7 @@ impl Solver<String, String> for Puzzle {
     }
 
     fn solve(&self) -> (String, String) {
-        let part1 = self.generate(&self.seed.as_bytes());
+        let part1 = self.generate(self.seed.as_bytes());
         let s = str::from_utf8(&part1).unwrap();
         let it = (self.start..self.start + self.length).map(|i| self.get(100000000000000 + i - 1));
         let part2 = String::from_iter(it);
@@ -55,7 +55,7 @@ impl Puzzle {
         while password.len() < self.start + self.length {
             let start = n - 1;
             let end = 2 * n - 1;
-            let slice = (&password[start..end]).to_owned();
+            let slice = (password[start..end]).to_owned();
             for &c in slice.iter().rev() {
                 password.push(c);
             }

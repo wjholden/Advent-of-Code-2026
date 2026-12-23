@@ -1,9 +1,12 @@
 //! https://www.reddit.com/r/adventofcode/comments/1yf50r9/2026_day_7_lava_flows/
 //! I, too, lost a lot of time searching for an X in a scatter plot.
+//!
+//! https://asibahi.github.io/thoughts/a-gentle-introduction-to-z3/ was very helpful.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use nalgebra::{Point2, Translation2};
+use z3::ast::Real;
 
 use crate::Solver;
 
@@ -72,7 +75,7 @@ impl Solver<String, String> for Puzzle {
         let shovel = knowledge.get("SHOVEL").expect("location of the shovel");
         let part1 = format!("{},{}", shovel[0], shovel[1]);
 
-        (part1, String::default())
+        (part1, self.part2())
     }
 }
 
@@ -101,8 +104,8 @@ impl<'a> Puzzle {
                     }
                 };
                 knowledge.insert(need.to_owned(), point);
-                return true;
             }
+            return true;
         }
         false
     }
@@ -157,6 +160,7 @@ impl<'a> Puzzle {
         component
     }
 
+    #[allow(dead_code)]
     fn to_z3(&self) {
         let domain = self.bfs("X");
 
@@ -192,7 +196,55 @@ impl<'a> Puzzle {
     }
 
     fn part2(&self) -> String {
-        todo!() // I want to come back and use the Z3 solver library here.
+        let domain = self.bfs("X");
+        let variables = domain.iter().fold(HashMap::new(), |mut dict, variable| {
+            let x = Real::new_const(format!("{variable}_x"));
+            let y = Real::new_const(format!("{variable}_y"));
+            dict.insert(String::from(*variable), [x, y]);
+            dict
+        });
+
+        let solver = z3::Solver::new();
+
+        for variable in domain {
+            let Some(instructions) = self.0.get(variable) else {
+                continue;
+            };
+            let [x, y] = &variables[variable];
+            for instruction in instructions {
+                match instruction {
+                    Instruction::At { point } => {
+                        solver.assert(x.eq(Real::from_rational(point.x as i64, 1)));
+                        solver.assert(y.eq(Real::from_rational(point.y as i64, 1)));
+                    }
+                    Instruction::From { distance, other } => {
+                        let dx = Real::from_rational(distance.x as i64, 1);
+                        let dy = Real::from_rational(distance.y as i64, 1);
+                        let [other_x, other_y] = &variables[other];
+                        solver.assert(x.eq(other_x + dx));
+                        solver.assert(y.eq(other_y + dy));
+                    }
+                    Instruction::Between { end1, end2 } => {
+                        let [end1_x, end1_y] = &variables[end1];
+                        let [end2_x, end2_y] = &variables[end2];
+                        solver.assert((x * Real::from_rational(2, 1)).eq(end1_x + end2_x));
+                        solver.assert((y * Real::from_rational(2, 1)).eq(end1_y + end2_y));
+                    }
+                }
+            }
+        }
+
+        match solver.check() {
+            z3::SatResult::Unsat => panic!("unsatisfiable"),
+            z3::SatResult::Unknown => panic!("unknown"),
+            z3::SatResult::Sat => {
+                let model = solver.get_model().unwrap();
+                let [x_x, x_y] = &variables["X"];
+                let x = model.eval(x_x, true).unwrap().approx_f64();
+                let y = model.eval(x_y, true).unwrap().approx_f64();
+                format!("{x},{y}")
+            }
+        }
     }
 }
 

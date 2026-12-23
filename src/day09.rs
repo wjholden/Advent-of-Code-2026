@@ -121,11 +121,7 @@ impl Mainboard {
             }
         }
 
-        if cycle_closed && steps + self.wall_count() + self.unknown_count() != self.0.len() {
-            return false;
-        }
-
-        true
+        !(cycle_closed && steps + self.wall_count() + self.unknown_count() != self.0.len())
     }
 
     fn vertical_parity2(&self) -> bool {

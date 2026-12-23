@@ -1,5 +1,7 @@
 # Advent of Code 2026
 
+![TUI](TUI.png)
+
 Rust again!
 
 I mostly did these by hand this year. There were a few problems where I took some assistance from AI in debugging.

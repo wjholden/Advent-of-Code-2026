@@ -161,8 +161,15 @@ impl App {
 
 impl Widget for &App {
     fn render(self, area: Rect, buf: &mut Buffer) {
+        let total_parse: Duration = self.elements.iter().filter_map(|e| e.parse_time).sum();
+        let total_solve: Duration = self.elements.iter().filter_map(|e| e.solve_time).sum();
+        let total_time = total_parse + total_solve;
+
         let title = Line::from("Advent of Code 2026").bold().fg(Yellow);
-        let trailer = Line::from("https://github.com/wjholden/Advent-of-Code-2026");
+        let trailer = Line::from(format!(
+            "https://github.com/wjholden/Advent-of-Code-2026 | Parse: {:.2?} | Solve: {:.2?} | Total: {:.2?}",
+            total_parse, total_solve, total_time,
+        ));
         let block = Block::new()
             .title(title.centered())
             .title_bottom(trailer.centered());
